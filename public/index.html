@@ -1167,13 +1167,13 @@
 
     function escapeHtml(value) {
       const map = {
-        "&": "&",
-        "<": "<",
-        ">": ">",
-        '"': """,
-        "'": "'",
-      };
-      return String(value ?? "").replace(/[&<>"']/g, (ch) => map[ch]);
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+     };
+    return String(value ?? "").replace(/[&<>"']/g, (ch) => map[ch]);
     }
 
     function showError(el, message) {
