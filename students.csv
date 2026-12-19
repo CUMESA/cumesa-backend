@@ -1,0 +1,4 @@
+reg_no,matric_no,full_name,current_level,dues_code,title,amount_kobo,status
+REG-001,24CJ035001,Sample Student One,200,CUMESA-2026,Annual Departmental Dues,500000,unpaid
+REG-002,21CJ029044,Sample Student Two,600,CARRY-500,Carryover Lab Dues,250000,unpaid
+REG-003,20CJ028112,Sample Student Three,700,CARRY-500,Extra Year Clearance,250000,paid

@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CUMESA — Finance Review Dashboard</title>
+  <style>
+    :root {
+      --bg: #071626;
+      --panel: #0c2238;
+      --panel-2: #112d49;
+      --border: #1e4266;
+      --text: #eef5fc;
+      --muted: #9bb4cc;
+      --accent: #1d70b8;
+      --accent-hover: #2785d6;
+      --ok: #1f8a5b;
+      --warn: #b67b18;
+      --bad: #b83b4a;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #102e4d 0%, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    body.login-mode {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 18px;
+    }
+
+    body.login-mode .container {
+      width: 100%;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .header .brand {
+      gap: 20px;
+      flex: 1 1 auto;
+    }
+
+    .brand img {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+
+    .header .brand img {
+      width: 128px;
+      height: 128px;
+      flex: 0 0 128px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      overflow-wrap: break-word;
+    }
+
+    .header .brand h1 {
+      font-size: 2rem;
+      line-height: 1.1;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+      overflow-wrap: break-word;
+    }
+
+    .header .brand p {
+      font-size: 1rem;
+      margin-top: 6px;
+    }
+
+    .header .row {
+      flex-wrap: nowrap;
+      flex-shrink: 0;
+    }
+
+    .card {
+      background: rgba(12, 34, 56, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+      margin-bottom: 20px;
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 470px;
+      margin: 0 auto;
+      padding: 28px 26px;
+      border-radius: 26px;
+      box-shadow: 0 22px 54px rgba(2, 9, 18, 0.48);
+    }
+
+    .login-card .brand {
+      gap: 18px;
+      align-items: center;
+      margin-bottom: 18px !important;
+    }
+
+    .login-card .brand img {
+      width: 152px;
+      height: 152px;
+      flex: 0 0 152px;
+    }
+
+    .login-card .brand > div {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+      min-width: 0;
+      transform: translateY(-13%);
+    }
+
+    .login-card .brand h1 {
+      font-size: 2.35rem;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .login-card .brand p {
+      font-size: 1.05rem;
+      line-height: 1.2;
+      margin: 0;
+    }
+
+    .login-card .field {
+      margin-bottom: 16px;
+    }
+
+    .login-card label {
+      font-size: 0.95rem;
+      margin-bottom: 6px;
+    }
+
+    .login-card input {
+      padding: 9px 14px;
+      font-size: 0.98rem;
+      border-radius: 14px;
+    }
+
+    .login-card .btn-primary {
+      padding: 9px 16px;
+      font-size: 0.98rem;
+      border-radius: 14px;
+      margin-top: 4px;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input, textarea, select {
+      width: 100%;
+      max-width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    button {
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+      background: var(--panel-2);
+    }
+
+    button:hover:not(:disabled) { filter: brightness(1.1); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-primary { background: var(--accent); }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-ok { background: var(--ok); }
+    .btn-bad { background: var(--bad); }
+    .btn-ghost {
+      background: transparent;
+      border-color: var(--border);
+      color: var(--muted);
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .tab.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      min-width: 640px;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 12px 10px;
+      border-bottom: 1px solid rgba(30, 66, 102, 0.55);
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: lowercase;
+      white-space: nowrap;
+    }
+
+    .badge-pending { background: rgba(182, 123, 24, 0.25); color: #f6c86b; }
+    .badge-verified { background: rgba(31, 138, 91, 0.25); color: #6ee7b7; }
+    .badge-rejected { background: rgba(184, 59, 74, 0.25); color: #fda4af; }
+
+    .msg-error {
+      color: #fda4af;
+      font-size: 0.9rem;
+      margin-top: 10px;
+    }
+
+    .msg-ok {
+      color: #6ee7b7;
+      font-size: 0.9rem;
+      margin-bottom: 12px;
+    }
+
+    .muted { color: var(--muted); font-size: 0.84rem; }
+
+    code {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-size: 0.84em;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 9, 18, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 720px;
+      max-height: 90vh;
+      overflow: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .receipt-frame {
+      width: 100%;
+      height: 460px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+    }
+
+    .receipt-img {
+      max-width: 100%;
+      max-height: 460px;
+      border-radius: 8px;
+      display: block;
+      margin: 0 auto;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 720px) {
+      .container {
+        padding: 20px 14px 72px;
+      }
+
+      .header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 14px;
+      }
+
+      .header .brand {
+        gap: 14px;
+      }
+
+      .header .brand img {
+        width: 72px;
+        height: 72px;
+        flex: 0 0 72px;
+      }
+
+      .header .brand h1 {
+        font-size: 1.45rem;
+      }
+
+      .header .row {
+        flex-wrap: wrap;
+      }
+
+      .card {
+        padding: 16px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      body.login-mode {
+        display: block;
+        padding: 20px 14px 76px;
+      }
+
+      .login-card {
+        padding: 22px 18px;
+        border-radius: 20px;
+      }
+
+      .login-card .brand {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+      }
+
+      .login-card .brand img {
+        width: 96px;
+        height: 96px;
+        flex: 0 0 96px;
+      }
+
+      .login-card .brand > div {
+        transform: none;
+      }
+
+      .login-card .brand h1 {
+        font-size: 1.85rem;
+      }
+
+      .login-card .brand p {
+        font-size: 0.96rem;
+      }
+
+      .receipt-frame {
+        height: 300px;
+      }
+    }
+  </style>
+</head>
+<body class="login-mode">
+  <div class="container">
+    <div id="loginView" class="card login-card">
+      <div class="brand" style="margin-bottom: 18px;">
+        <img src="cumesa-logo.png" alt="CUMESA" onerror="this.style.display='none'" />
+        <div>
+          <h1>Finance Portal</h1>
+          <p>CUMESA Dues Verification</p>
+        </div>
+      </div>
+
+      <form id="loginForm" method="post" action="#" novalidate>
+        <div class="field">
+          <label for="username">Username</label>
+          <input id="username" name="username" type="text" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label for="passcode">Passcode</label>
+          <input id="passcode" name="passcode" type="password" autocomplete="current-password" required />
+        </div>
+        <button class="btn-primary" type="submit" style="width: 100%;">Sign In</button>
+        <div id="loginError" class="msg-error"></div>
+      </form>
+    </div>
+
+    <div id="dashboardView" class="hidden">
+      <div class="header">
+        <div class="brand">
+          <img src="cumesa-logo.png" alt="CUMESA" onerror="this.style.display='none'" />
+          <div>
+            <h1>CUMESA Finance Team</h1>
+            <p id="officerLabel">Officer: Ireayo</p>
+          </div>
+        </div>
+        <div class="row">
+          <button id="refreshBtn" type="button">Refresh</button>
+          <button id="logoutBtn" class="btn-ghost" type="button">Log Out</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="tabs" id="statusTabs">
+          <button class="tab active" data-status="pending" type="button">Pending</button>
+          <button class="tab" data-status="verified" type="button">Verified</button>
+          <button class="tab" data-status="rejected" type="button">Rejected</button>
+          <button class="tab" data-status="all" type="button">All</button>
+        </div>
+
+        <div id="bannerMsg" class="msg-ok"></div>
+        <div id="queueError" class="msg-error"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Due</th>
+                <th>Reference & Sender</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th>Receipt</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="claimsBody">
+              <tr><td colspan="7" class="muted">Loading claims...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin: 0 0 6px; font-size: 1.05rem;">Bank Statement CSV Reconciliation</h2>
+        <p class="muted" style="margin: 0 0 14px;">
+          Expected headers: <code>reference,amount</code> (optional <code>date</code>). Preview matches first, then approve pending claims that match reference and amount.
+        </p>
+        <div class="row" style="margin-bottom: 12px;">
+          <input id="csvFileInput" type="file" accept=".csv,text/csv" style="max-width: 320px;" />
+          <button id="previewCsvBtn" type="button">Preview Matches</button>
+          <button id="applyCsvBtn" class="btn-ok" type="button" disabled>Approve Matched Claims</button>
+        </div>
+        <div id="reconSummary" class="muted" style="margin-bottom: 10px;"></div>
+        <div id="reconResults" class="table-wrap"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Receipt Viewer Modal -->
+  <div id="receiptModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-head">
+        <strong id="receiptTitle">Receipt Preview</strong>
+        <button id="closeReceiptBtn" class="btn-ghost" type="button">Close</button>
+      </div>
+      <div id="receiptBody" class="muted">Loading receipt...</div>
+    </div>
+  </div>
+
+  <!-- Reject Reason Modal -->
+  <div id="rejectModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal" style="max-width: 460px;">
+      <div class="modal-head">
+        <strong>Reject Payment Claim</strong>
+        <button id="closeRejectBtn" class="btn-ghost" type="button">Close</button>
+      </div>
+      <form id="rejectForm" method="post" action="#" novalidate>
+        <div class="field">
+          <label for="rejectReason">Reason (shown to student)</label>
+          <textarea id="rejectReason" rows="3" required placeholder="e.g., Session ID not found on bank statement"></textarea>
+        </div>
+        <div class="row" style="justify-content: flex-end;">
+          <button id="cancelRejectBtn" class="btn-ghost" type="button">Cancel</button>
+          <button class="btn-bad" type="submit">Confirm Rejection</button>
+        </div>
+        <div id="rejectError" class="msg-error"></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="finance.js"></script>
+  <script>
+    (() => {
+      const loginView = document.getElementById('loginView');
+      const dashboardView = document.getElementById('dashboardView');
+      const officerLabel = document.getElementById('officerLabel');
+
+      const normalizeOfficerLabel = () => {
+        if (!officerLabel) return;
+        const current = (officerLabel.textContent || '').trim();
+        if (!current || current === 'Signed in') {
+          officerLabel.textContent = 'Officer: Ireayo';
+        }
+      };
+
+      const syncMode = () => {
+        const isLoggedIn = !dashboardView.classList.contains('hidden');
+        document.body.classList.toggle('login-mode', !isLoggedIn && !loginView.classList.contains('hidden'));
+        if (isLoggedIn) normalizeOfficerLabel();
+      };
+
+      new MutationObserver(syncMode).observe(dashboardView, { attributes: true, attributeFilter: ['class'] });
+      new MutationObserver(syncMode).observe(loginView, { attributes: true, attributeFilter: ['class'] });
+      new MutationObserver(normalizeOfficerLabel).observe(officerLabel, { childList: true, characterData: true, subtree: true });
+      syncMode();
+    })();
+  </script>
+</body>
+</html>
