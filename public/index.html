@@ -1167,13 +1167,13 @@
 
     function escapeHtml(value) {
       const map = {
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;",
-    };
-     return String(value ?? "").replace(/[&<>"']/g, (ch) => map[ch]);
+        "&": "&",
+        "<": "<",
+        ">": ">",
+        '"': """,
+        "'": "'",
+      };
+      return String(value ?? "").replace(/[&<>"']/g, (ch) => map[ch]);
     }
 
     function showError(el, message) {
@@ -1402,6 +1402,8 @@
     });
 
     logoutBtn.addEventListener("click", async () => {
+      if (!window.confirm("Are you sure you want to sign out?")) return;
+
       if (idleTimerId) {
         clearTimeout(idleTimerId);
         idleTimerId = null;
