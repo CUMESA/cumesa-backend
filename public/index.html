@@ -284,20 +284,6 @@
       font-weight: 700;
     }
 
-    .level-box.locked {
-      opacity: 0.55;
-      border-style: dashed;
-      cursor: not-allowed;
-    }
-
-    .locked-badge {
-      font-size: 0.74rem;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: rgba(148, 163, 184, 0.14);
-      color: var(--text-muted);
-    }
-
     .table-wrap {
       width: 100%;
       overflow-x: auto;
@@ -323,7 +309,7 @@
     }
 
     .level-table col.col-status-track {
-      width: 150px;
+      width: 185px;
     }
 
     .level-table col.col-amount-track {
@@ -331,7 +317,7 @@
     }
 
     .level-table col.col-action-track {
-      width: 130px;
+      width: 135px;
     }
 
     th,
@@ -389,7 +375,7 @@
       }
 
       .level-table col.col-status-track {
-        width: 112px;
+        width: 145px;
       }
 
       .level-table col.col-amount-track {
@@ -397,7 +383,7 @@
       }
 
       .level-table col.col-action-track {
-        width: 108px;
+        width: 112px;
       }
 
       th,
@@ -429,25 +415,17 @@
     }
 
     .status-pending,
+    .status-pending_confirmation,
     .status-pending_verification {
       background: var(--warn-bg);
       color: var(--warn-text);
     }
 
+    .status-not_paid,
     .status-unpaid,
     .status-rejected {
       background: var(--err-bg);
       color: var(--err-text);
-    }
-
-    .extra-tag {
-      display: inline-block;
-      margin-left: 6px;
-      padding: 2px 7px;
-      border-radius: 6px;
-      font-size: 0.72rem;
-      color: var(--accent-bright);
-      background: rgba(28, 181, 245, 0.12);
     }
 
     .total-row {
@@ -674,7 +652,7 @@
           </div>
           <div>
             <label for="matricNoInput">Matriculation Number</label>
-            <input id="matricNoInput" name="matric_no" type="text" autocomplete="one-time-code" required placeholder="24CJ035001" />
+            <input id="matricNoInput" name="matric_no" type="text" autocomplete="one-time-code" placeholder="Optional for 100L" />
           </div>
         </div>
         <button id="loginBtn" type="submit" class="btn-primary">Access Portal</button>
@@ -686,9 +664,10 @@
       <div class="portal-identity-card">
         <div class="portal-header">
           <div>
-            <h2 id="studentName" class="student-name">Israel Ande Oluwashindara</h2>
+            <h2 id="studentName" class="student-name">Student</h2>
+            <div id="studentProgram" class="student-ids-line" style="display: none;"></div>
             <div id="studentMeta" class="student-ids-line">Reg: - • Matric: -</div>
-            <div id="studentLevel" class="student-level-line">300 Level</div>
+            <div id="studentLevel" class="student-level-line">100 Level</div>
           </div>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
             <button id="logoutBtn" type="button" class="btn-outline">Sign Out</button>
@@ -696,98 +675,7 @@
         </div>
       </div>
 
-      <div id="levelsGrid" class="levels-grid">
-        <div class="level-box" data-level="100">
-          <div class="level-box-header">
-            <h3 class="level-box-title">100 Level</h3>
-          </div>
-          <div class="table-wrap">
-            <table class="level-table">
-              <colgroup>
-                <col class="col-course-track" />
-                <col class="col-status-track" />
-                <col class="col-amount-track" />
-                <col class="col-action-track" />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th>Course / Fee</th>
-                  <th class="col-status">Status</th>
-                  <th class="col-amount">Amount</th>
-                  <th class="col-action">Action</th>
-                </tr>
-              </thead>
-              <tbody data-level-body="100"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="level-box" data-level="200">
-          <div class="level-box-header">
-            <h3 class="level-box-title">200 Level</h3>
-          </div>
-          <div class="table-wrap">
-            <table class="level-table">
-              <colgroup>
-                <col class="col-course-track" />
-                <col class="col-status-track" />
-                <col class="col-amount-track" />
-                <col class="col-action-track" />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th>Course / Fee</th>
-                  <th class="col-status">Status</th>
-                  <th class="col-amount">Amount</th>
-                  <th class="col-action">Action</th>
-                </tr>
-              </thead>
-              <tbody data-level-body="200"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="level-box" data-level="300">
-          <div class="level-box-header">
-            <h3 class="level-box-title">300 Level</h3>
-          </div>
-          <div class="table-wrap">
-            <table class="level-table">
-              <colgroup>
-                <col class="col-course-track" />
-                <col class="col-status-track" />
-                <col class="col-amount-track" />
-                <col class="col-action-track" />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th>Course / Fee</th>
-                  <th class="col-status">Status</th>
-                  <th class="col-amount">Amount</th>
-                  <th class="col-action">Action</th>
-                </tr>
-              </thead>
-              <tbody data-level-body="300"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="level-box locked" data-level="400" aria-disabled="true">
-          <div class="level-box-header">
-            <h3 class="level-box-title">400 Level</h3>
-            <span class="locked-badge">Inaccessible</span>
-          </div>
-          <p class="muted-note">400 Level dues are currently inaccessible.</p>
-        </div>
-
-        <div class="level-box locked" data-level="500" aria-disabled="true">
-          <div class="level-box-header">
-            <h3 class="level-box-title">500 Level</h3>
-            <span class="locked-badge">Inaccessible</span>
-          </div>
-          <p class="muted-note">500 Level dues are currently inaccessible.</p>
-        </div>
-      </div>
+      <div id="levelsGrid" class="levels-grid"></div>
 
       <div class="card">
         <div class="total-row" style="margin-top: 0;">
@@ -831,8 +719,8 @@
         <input id="claimDueId" name="due_id" type="hidden" />
 
         <div class="field">
-          <label for="claimAccountName">Account Name (Sender — expected by finance team)</label>
-          <input id="claimAccountName" name="account_name" type="text" placeholder="e.g. Israel Ande Oluwashindara" />
+          <label for="claimAccountName">Account Name (expected by finance team)</label>
+          <input id="claimAccountName" name="account_name" type="text" placeholder="Sender's account name" />
         </div>
 
         <div class="field">
@@ -842,7 +730,7 @@
 
         <div class="field">
           <label for="claimPaymentRef">Payment Reference / Session ID (optional)</label>
-          <input id="claimPaymentRef" name="payment_ref" type="text" placeholder="e.g. TRX-20261218-001 (optional)" />
+          <input id="claimPaymentRef" name="payment_ref" type="text" placeholder="e.g. TRX-20261218-001" />
         </div>
 
         <div class="field">
@@ -861,10 +749,9 @@
 
         <div class="payment-account-box">
           <div class="payment-account-title">Payment Account Details</div>
-          <div>Bank: First Bank of Nigeria</div>
-          <div>Account Name: CUMESA Departmental Dues</div>
-          <div>Account Number: 2048193756</div>
-          <div>Date of Payment: Select in the Date Paid field above</div>
+          <div>Bank: Covenant Microfinance Bank</div>
+          <div>Account Name: CU MECHANICAL ENGINEERING STUDENT</div>
+          <div>Account Number: 0520030878</div>
         </div>
 
         <div id="claimError" class="error-text" style="display: none;"></div>
@@ -883,9 +770,6 @@
         ? ""
         : `${window.location.protocol}//${window.location.hostname}:4000`;
 
-    const IDLE_TIMEOUT_MS = 4 * 60 * 1000;
-    const SESSION_STATE_KEY = "cumesa_portal_resume_state_v1";
-
     const heroEl = document.querySelector(".hero");
     const loginCard = document.getElementById("loginCard");
     const portalSection = document.getElementById("portalSection");
@@ -897,6 +781,7 @@
     const logoutBtn = document.getElementById("logoutBtn");
 
     const studentNameEl = document.getElementById("studentName");
+    const studentProgramEl = document.getElementById("studentProgram");
     const studentMetaEl = document.getElementById("studentMeta");
     const studentLevelEl = document.getElementById("studentLevel");
     const levelsGridEl = document.getElementById("levelsGrid");
@@ -911,185 +796,39 @@
 
     let currentStudent = null;
     let currentDues = [];
-    let pendingResumeState = null;
-    let idleTimerId = null;
-
-    const FALLBACK_LEVEL_DUES = [
-      {
-        due_id: "sample-100-1",
-        due_title: "Introduction to Engineering Drawing",
-        due_code: "MCE111",
-        level: 100,
-        amount: 5000,
-        status: "unpaid",
-        is_fallback: true,
-      },
-      {
-        due_id: "sample-100-2",
-        due_title: "CUMESA Freshers Dues",
-        due_code: "CUM100",
-        level: 100,
-        amount: 3500,
-        status: "paid",
-        is_fallback: true,
-      },
-      {
-        due_id: "sample-300-1",
-        due_title: "Thermodynamics & Fluid Mechanics Lab",
-        due_code: "MCE305",
-        level: 300,
-        amount: 12000,
-        status: "unpaid",
-        is_fallback: true,
-      },
-      {
-        due_id: "sample-300-2",
-        due_title: "300 Level Departmental Dues",
-        due_code: "CUM300",
-        level: 300,
-        amount: 8500,
-        status: "pending_verification",
-        is_fallback: true,
-      },
-    ];
 
     function resolveStudentName(student) {
-      const raw = String(student?.full_name || "").trim();
-      if (!raw || /^sample\s+student/i.test(raw)) {
-        return "Israel Ande Oluwashindara";
-      }
-      return raw;
+      return String(student?.full_name || "").trim() || "Student";
     }
 
-    function readResumeState() {
-      try {
-        const raw = localStorage.getItem(SESSION_STATE_KEY);
-        if (!raw) return null;
-        return JSON.parse(raw);
-      } catch {
-        return null;
-      }
-    }
-
-    function writeResumeState(patch = {}) {
-      const prev = readResumeState() || {};
-      const next = {
-        ...prev,
-        ...patch,
-        lastActiveAt: patch.lastActiveAt ?? Date.now(),
+    function amountToWordsNaira(amount) {
+      const n = Math.round(Number(amount || 0));
+      const exact = {
+        5000: "Five thousand naira only",
+        5500: "Five thousand five hundred naira only",
+        6000: "Six thousand naira only",
+        7000: "Seven thousand naira only",
+        8000: "Eight thousand naira only",
+        9000: "Nine thousand naira only",
       };
-      try {
-        localStorage.setItem(SESSION_STATE_KEY, JSON.stringify(next));
-      } catch {
-        // Ignore storage errors
-      }
-      return next;
+      if (exact[n]) return exact[n];
+      return `${n.toLocaleString("en-NG")} naira only`;
     }
 
-    function clearResumeState() {
-      pendingResumeState = null;
-      try {
-        localStorage.removeItem(SESSION_STATE_KEY);
-      } catch {
-        // Ignore storage errors
+    function normalizeDueStatus(status) {
+      const s = String(status || "not_paid").trim().toLowerCase();
+      if (s === "paid" || s === "verified" || s === "approved") return "paid";
+      if (s === "pending" || s === "pending_confirmation" || s === "pending_verification") {
+        return "pending_confirmation";
       }
+      return "not_paid";
     }
 
-    function captureCurrentViewState() {
-      const isModalOpen = claimModal.classList.contains("open");
-      const draft = isModalOpen
-        ? {
-            due_id: document.getElementById("claimDueId").value,
-            account_name: document.getElementById("claimAccountName").value,
-            payment_date: document.getElementById("claimPaymentDate").value,
-            payment_ref: document.getElementById("claimPaymentRef").value,
-            amount: document.getElementById("claimAmountNaira").value,
-          }
-        : null;
-
-      return {
-        student: currentStudent,
-        scrollY: window.scrollY || 0,
-        modalOpen: isModalOpen,
-        claimDraft: draft,
-      };
-    }
-
-    function hasExceededIdleTimeout(state) {
-      const lastActive = Number(state?.lastActiveAt || 0);
-      if (!lastActive) return false;
-      return Date.now() - lastActive > IDLE_TIMEOUT_MS;
-    }
-
-    async function lockPortalForReauth() {
-      if (idleTimerId) {
-        clearTimeout(idleTimerId);
-        idleTimerId = null;
-      }
-
-      const snapshot = captureCurrentViewState();
-      pendingResumeState = writeResumeState({
-        ...snapshot,
-        locked: true,
-      });
-
-      await fetch(`${API_BASE}/api/auth/logout`, {
-        method: "POST",
-        credentials: "include",
-      }).catch(() => {});
-
-      closeClaimModal();
-      currentStudent = null;
-      currentDues = [];
-      portalSection.style.display = "none";
-      loginCard.style.display = "block";
-      setLoginView(true);
-
-      regNoInput.value = "";
-      matricNoInput.value = "";
-      hideError(loginError);
-    }
-
-    function resetIdleTimer() {
-      if (idleTimerId) {
-        clearTimeout(idleTimerId);
-        idleTimerId = null;
-      }
-      if (!currentStudent) return;
-
-      writeResumeState({
-        ...captureCurrentViewState(),
-        locked: false,
-        lastActiveAt: Date.now(),
-      });
-
-      idleTimerId = setTimeout(() => {
-        lockPortalForReauth();
-      }, IDLE_TIMEOUT_MS);
-    }
-
-    function restoreResumeState(state) {
-      if (!state) return;
-      if (typeof state.scrollY === "number") {
-        requestAnimationFrame(() => {
-          window.scrollTo(0, state.scrollY);
-        });
-      }
-      if (state.modalOpen && state.claimDraft) {
-        const draft = state.claimDraft;
-        const matchedDue =
-          currentDues.find((d) => String(d.due_id ?? d.id) === String(draft.due_id)) || {
-            due_id: draft.due_id,
-            due_title: "Departmental Due",
-            level: 300,
-            amount: draft.amount || 0,
-          };
-        openClaimModal(matchedDue);
-        if (draft.account_name) document.getElementById("claimAccountName").value = draft.account_name;
-        if (draft.payment_date) document.getElementById("claimPaymentDate").value = draft.payment_date;
-        if (draft.payment_ref) document.getElementById("claimPaymentRef").value = draft.payment_ref;
-        if (draft.amount) document.getElementById("claimAmountNaira").value = draft.amount;
-      }
+    function statusLabel(status) {
+      const normalized = normalizeDueStatus(status);
+      if (normalized === "paid") return "paid";
+      if (normalized === "pending_confirmation") return "pending confirmation";
+      return "not paid";
     }
 
     function centerLoginLogo() {
@@ -1122,38 +861,6 @@
     window.addEventListener("resize", centerLoginLogo);
     window.addEventListener("load", centerLoginLogo);
 
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
-        if (currentStudent) {
-          writeResumeState({
-            ...captureCurrentViewState(),
-            locked: false,
-            lastActiveAt: Date.now(),
-          });
-        }
-        return;
-      }
-
-      const saved = readResumeState();
-      if (currentStudent && hasExceededIdleTimeout(saved)) {
-        lockPortalForReauth();
-      } else if (currentStudent) {
-        resetIdleTimer();
-      }
-    });
-
-    ["pointerdown", "keydown", "scroll", "touchstart"].forEach((evtName) => {
-      window.addEventListener(
-        evtName,
-        () => {
-          if (currentStudent) {
-            resetIdleTimer();
-          }
-        },
-        { passive: true }
-      );
-    });
-
     function formatNaira(amount) {
       const num = Number(amount || 0);
       return (
@@ -1172,7 +879,7 @@
         ">": "&gt;",
         '"': "&quot;",
         "'": "&#39;",
-     };
+    };
     return String(value ?? "").replace(/[&<>"']/g, (ch) => map[ch]);
     }
 
@@ -1189,85 +896,112 @@
     function statusClass(status) {
       const s = String(status || "").toLowerCase();
       if (s === "paid" || s === "verified" || s === "approved") return "status-paid";
-      if (s === "pending" || s === "pending_verification") return "status-pending";
+      if (s === "pending" || s === "pending_confirmation" || s === "pending_verification") {
+        return "status-pending";
+      }
       if (s === "rejected") return "status-rejected";
-      return "status-unpaid";
+      return "status-not_paid";
     }
 
-    function renderStudentHeader(student) {
+    function renderStudentHeader(student, fallbackProgram = null) {
       studentNameEl.textContent = resolveStudentName(student);
-      studentMetaEl.textContent = `Reg: ${student?.reg_no || "-"} • Matric: ${student?.matric_no || "-"}`;
-      studentLevelEl.textContent = `${student?.current_level || 300} Level`;
+      const program = String(student?.program || fallbackProgram || "").trim();
+      if (studentProgramEl) {
+        studentProgramEl.textContent = program;
+        studentProgramEl.style.display = program ? "" : "none";
+      }
+      const matricLabel =
+        student?.matric_no || (Number(student?.current_level) === 100 ? "N/A" : "-");
+      studentMetaEl.textContent = `Reg: ${student?.reg_no || "-"} • Matric: ${matricLabel}`;
+      studentLevelEl.textContent = `${student?.current_level || 100} Level`;
     }
 
     function renderDues(dues) {
-      const apiDues = Array.isArray(dues) ? dues : [];
-      const has100 = apiDues.some((d) => Number(d.level) === 100);
-      const has300 = apiDues.some((d) => Number(d.level) === 300);
-      const extraFallback = FALLBACK_LEVEL_DUES.filter(
-        (d) => (d.level === 100 && !has100) || (d.level === 300 && !has300)
-      );
-      const sourceDues = apiDues.length ? [...apiDues, ...extraFallback] : FALLBACK_LEVEL_DUES;
+      const currentLevel = Number(currentStudent?.current_level || 100);
+      const allowedLevels = [100, 200, 300, 400, 500].filter((lvl) => lvl <= currentLevel);
 
-      currentDues = sourceDues;
-      const levelBuckets = { 100: [], 200: [], 300: [] };
+      const filteredDues = (Array.isArray(dues) ? dues : []).filter((due) => {
+        const lvl = Number(due.level ?? currentLevel);
+        return allowedLevels.includes(lvl);
+      });
+
+      currentDues = filteredDues;
+      const buckets = new Map(allowedLevels.map((lvl) => [lvl, []]));
 
       let total = 0;
       for (const due of currentDues) {
-        const status = String(due.status || "unpaid").toLowerCase();
-        const lvl = Number(due.level ?? currentStudent?.current_level ?? 300);
-        if (lvl === 400 || lvl === 500) continue;
-        if (status !== "paid" && status !== "verified" && status !== "approved") {
-          total += Number(due.amount || 0);
+        const lvl = Number(due.level ?? currentLevel);
+        const normalizedStatus = normalizeDueStatus(due.status);
+        const amount = Number(due.amount || 0);
+        if (normalizedStatus !== "paid") {
+          total += amount;
         }
-        const bucketKey = levelBuckets[lvl] ? lvl : 300;
-        levelBuckets[bucketKey].push(due);
+        buckets.get(lvl)?.push({ ...due, status: normalizedStatus });
       }
 
-      for (const lvl of [100, 200, 300]) {
-        const tbody = document.querySelector(`[data-level-body="${lvl}"]`);
-        if (!tbody) continue;
-        const items = levelBuckets[lvl];
-        if (!items.length) {
-          tbody.innerHTML = `<tr><td colspan="4" class="muted-note">No dues recorded for ${lvl} Level.</td></tr>`;
-          continue;
-        }
+      levelsGridEl.innerHTML = allowedLevels
+        .map((lvl) => {
+          const items = buckets.get(lvl) || [];
+          const rowsHtml = items.length
+            ? items
+                .map((due) => {
+                  const dueId = due.due_id ?? due.id ?? `level-${lvl}`;
+                  const amount = Number(due.amount || 0);
+                  const title =
+                    due.due_title ||
+                    `The course dues for ${lvl} level is ${amountToWordsNaira(amount)}`;
+                  const normalizedStatus = normalizeDueStatus(due.status);
+                  const label = statusLabel(normalizedStatus);
 
-        tbody.innerHTML = items
-          .map((due) => {
-            const dueId = due.due_id ?? due.id ?? "";
-            const title = due.due_title || due.label || "Departmental Due";
-            const code = due.due_code || due.code || "";
-            const status = String(due.status || "unpaid").toLowerCase();
-            const amount = Number(due.amount || 0);
-            const isPaid = status === "paid" || status === "verified" || status === "approved";
-            const isPending = status === "pending" || status === "pending_verification";
+                  const actionHtml =
+                    normalizedStatus === "paid"
+                      ? `<span class="verified-note">Verified</span>`
+                      : normalizedStatus === "pending_confirmation"
+                        ? `<span class="muted-note">Under Review</span>`
+                        : `<button type="button" class="btn-claim" data-claim-due-id="${escapeHtml(dueId)}">Submit Claim</button>`;
 
-            const actionHtml = isPaid
-              ? `<span class="verified-note">Verified</span>`
-              : isPending
-                ? `<span class="muted-note">Under Review</span>`
-                : `<button type="button" class="btn-claim" data-claim-due-id="${escapeHtml(dueId)}">Submit Claim</button>`;
+                  return `
+                    <tr>
+                      <td><strong>${escapeHtml(title)}</strong></td>
+                      <td class="col-status">
+                        <span class="status-pill ${statusClass(normalizedStatus)}">${escapeHtml(label)}</span>
+                      </td>
+                      <td class="col-amount">${formatNaira(amount)}</td>
+                      <td class="col-action">${actionHtml}</td>
+                    </tr>
+                  `;
+                })
+                .join("")
+            : `<tr><td colspan="4" class="muted-note">No dues recorded for ${lvl} Level.</td></tr>`;
 
-            const extraTag = due.is_extra_year ? `<span class="extra-tag">Extra Year</span>` : "";
-
-            return `
-              <tr>
-                <td>
-                  <strong>${escapeHtml(title)}</strong>
-                  ${code ? `<span class="muted-note"> (${escapeHtml(code)})</span>` : ""}
-                  ${extraTag}
-                </td>
-                <td class="col-status">
-                  <span class="status-pill ${statusClass(status)}">${escapeHtml(status)}</span>
-                </td>
-                <td class="col-amount">${formatNaira(amount)}</td>
-                <td class="col-action">${actionHtml}</td>
-              </tr>
-            `;
-          })
-          .join("");
-      }
+          return `
+            <div class="level-box" data-level="${lvl}">
+              <div class="level-box-header">
+                <h3 class="level-box-title">${lvl} Level</h3>
+              </div>
+              <div class="table-wrap">
+                <table class="level-table">
+                  <colgroup>
+                    <col class="col-course-track" />
+                    <col class="col-status-track" />
+                    <col class="col-amount-track" />
+                    <col class="col-action-track" />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th>Fee</th>
+                      <th class="col-status">Status</th>
+                      <th class="col-amount">Amount</th>
+                      <th class="col-action">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>${rowsHtml}</tbody>
+                </table>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
 
       totalDuesEl.textContent = formatNaira(total);
     }
@@ -1285,14 +1019,15 @@
         .map((claim) => {
           const ref = claim.payment_ref || claim.reference || claim.id || "-";
           const accountName = claim.account_name || "-";
-          const status = String(claim.status || "pending").toLowerCase();
+          const normalizedStatus = normalizeDueStatus(claim.status);
+          const label = statusLabel(normalizedStatus);
           const amount = Number(claim.amount || 0);
-          const note = claim.review_note || claim.note || "-";
+          const note = claim.rejection_reason || claim.review_note || claim.note || "-";
           return `
             <tr>
               <td>${escapeHtml(ref)}</td>
               <td>${escapeHtml(accountName)}</td>
-              <td class="col-status"><span class="status-pill ${statusClass(status)}">${escapeHtml(status)}</span></td>
+              <td class="col-status"><span class="status-pill ${statusClass(normalizedStatus)}">${escapeHtml(label)}</span></td>
               <td class="col-amount">${formatNaira(amount)}</td>
               <td>${escapeHtml(note)}</td>
             </tr>
@@ -1303,12 +1038,14 @@
 
     function openClaimModal(due) {
       const dueId = due.due_id ?? due.id ?? "";
-      const title = due.due_title || due.label || "Departmental Due";
-      const level = due.level || currentStudent?.current_level || 300;
+      const level = Number(due.level || currentStudent?.current_level || 100);
       const amount = Number(due.amount || 0);
+      const title =
+        due.due_title ||
+        `The course dues for ${level} level is ${amountToWordsNaira(amount)}`;
 
       document.getElementById("claimDueId").value = dueId;
-      document.getElementById("claimDueMeta").textContent = `${title} • Level ${level} • ${formatNaira(amount)}`;
+      document.getElementById("claimDueMeta").textContent = `${title} • ${formatNaira(amount)}`;
       document.getElementById("claimAmountNaira").value = amount > 0 ? amount.toFixed(2) : "";
       document.getElementById("claimPaymentDate").value = new Date().toISOString().slice(0, 10);
       document.getElementById("claimAccountName").value = resolveStudentName(currentStudent);
@@ -1351,15 +1088,13 @@
       const duesData = duesRes.ok ? await duesRes.json() : { dues: [] };
       const claimsData = claimsRes.ok ? await claimsRes.json() : { claims: [] };
 
+      if (duesData.program) {
+        currentStudent = { ...currentStudent, program: duesData.program };
+        renderStudentHeader(currentStudent, duesData.program);
+      }
+
       renderDues(duesData.dues || []);
       renderClaims(claimsData.claims || []);
-      resetIdleTimer();
-
-      if (pendingResumeState && !pendingResumeState.locked) {
-        const stateToRestore = pendingResumeState;
-        pendingResumeState = null;
-        restoreResumeState(stateToRestore);
-      }
     }
 
     loginForm.addEventListener("submit", async (event) => {
@@ -1367,10 +1102,10 @@
       hideError(loginError);
 
       const reg_no = regNoInput.value.trim();
-      const matric_no = matricNoInput.value.trim();
+      const matric_no = matricNoInput.value.trim() || null;
 
-      if (!reg_no || !matric_no) {
-        showError(loginError, "Enter both your Registration Number and Matriculation Number.");
+      if (!reg_no) {
+        showError(loginError, "Enter your Registration Number.");
         return;
       }
 
@@ -1391,7 +1126,6 @@
           return;
         }
 
-        clearResumeState();
         await loadPortalData(data.student);
       } catch {
         showError(loginError, "Network error while signing in.");
@@ -1404,16 +1138,11 @@
     logoutBtn.addEventListener("click", async () => {
       if (!window.confirm("Are you sure you want to sign out?")) return;
 
-      if (idleTimerId) {
-        clearTimeout(idleTimerId);
-        idleTimerId = null;
-      }
       await fetch(`${API_BASE}/api/auth/logout`, {
         method: "POST",
         credentials: "include",
       }).catch(() => {});
 
-      clearResumeState();
       closeClaimModal();
       currentStudent = null;
       currentDues = [];
@@ -1465,13 +1194,6 @@
     });
 
     (async function initSession() {
-      const saved = readResumeState();
-      if (saved && hasExceededIdleTimeout(saved)) {
-        pendingResumeState = { ...saved, locked: true };
-        setLoginView(true);
-        return;
-      }
-
       try {
         const res = await fetch(`${API_BASE}/api/auth/me`, { credentials: "include" });
         if (!res.ok) {
@@ -1480,7 +1202,6 @@
         }
         const data = await res.json();
         if (data?.student) {
-          pendingResumeState = saved;
           await loadPortalData(data.student);
         } else {
           setLoginView(true);
