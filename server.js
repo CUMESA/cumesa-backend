@@ -225,6 +225,54 @@ async function getColumns(clientOrPool, tableName) {
   return new Set(res.rows.map((r) => r.column_name));
 }
 
+function amountToWordsNaira(amount) {
+  const n = Math.round(Number(amount || 0));
+  const map = {
+    5000: "Five thousand naira only",
+    5500: "Five thousand five hundred naira only",
+    6000: "Six thousand naira only",
+    7000: "Seven thousand naira only",
+    8000: "Eight thousand naira only",
+    9000: "Nine thousand naira only",
+  };
+  if (map[n]) return map[n];
+  return `${n.toLocaleString("en-NG")} naira only`;
+}
+
+function normalizeDueStatus(rawStatus) {
+  const s = String(rawStatus || "not_paid").trim().toLowerCase();
+  if (s === "paid" || s === "verified") return "paid";
+  if (
+    s === "pending" ||
+    s === "pending_confirmation" ||
+    s === "pending_verification"
+  ) {
+    return "pending_confirmation";
+  }
+  return "not_paid";
+}
+
+function parseDueLevelFromId(dueId) {
+  const raw = String(dueId || "").trim();
+  const match = raw.match(/^(?:level-)?(100|200|300|400|500)$/i);
+  return match ? Number(match[1]) : null;
+}
+
+async function getStudentRecord(clientOrPool, studentId) {
+  const cols = await getColumns(clientOrPool, "students");
+  const selectCols = ["id", "full_name", "matric_no", "current_level"].filter((c) =>
+    cols.has(c)
+  );
+  if (cols.has("reg_no")) selectCols.push("reg_no");
+  if (cols.has("program")) selectCols.push("program");
+
+  const res = await clientOrPool.query(
+    `SELECT ${selectCols.join(", ")} FROM students WHERE id = $1 LIMIT 1`,
+    [studentId]
+  );
+  return res.rows[0] || null;
+}
+
 async function resolveStudentDueRow(client, studentId, dueOrCatalogId, { forUpdate = false } = {}) {
   const cols = await getColumns(client, "student_dues");
   const hasCatalogId = cols.has("catalog_id");
@@ -254,6 +302,27 @@ async function resolveStudentDueRow(client, studentId, dueOrCatalogId, { forUpda
 }
 
 async function updateStudentDueStatus(client, studentId, dueOrCatalogId, nextStatus) {
+  const normalized = normalizeDueStatus(nextStatus);
+  const dueLevel = parseDueLevelFromId(dueOrCatalogId);
+
+  if (await relationExists(client, "student_level_dues")) {
+    const student = await getStudentRecord(client, studentId);
+    const regNo = String(student?.reg_no || "").trim().toUpperCase();
+    if (regNo && dueLevel) {
+      await client.query(
+        `
+        INSERT INTO student_level_dues (reg_no, due_level, status, updated_at)
+        VALUES ($1, $2, $3, NOW())
+        ON CONFLICT (reg_no, due_level)
+        DO UPDATE SET status = EXCLUDED.status, updated_at = NOW()
+        `,
+        [regNo, dueLevel, normalized]
+      );
+    }
+  }
+
+  if (!(await relationExists(client, "student_dues"))) return;
+
   const cols = await getColumns(client, "student_dues");
   const hasCatalogId = cols.has("catalog_id");
   const hasDueId = cols.has("due_id");
@@ -273,7 +342,7 @@ async function updateStudentDueStatus(client, studentId, dueOrCatalogId, nextSta
     SET ${setSql}
     WHERE student_id = $2 AND (${matchClauses.join(" OR ")})
     `,
-    [nextStatus, studentId, String(dueOrCatalogId)]
+    [normalized, studentId, String(dueOrCatalogId)]
   );
 }
 
@@ -390,26 +459,90 @@ app.post("/api/auth/login", async (req, res) => {
   if (!SESSION_SECRET) {
     return res.status(503).json({ error: "SESSION_SECRET is not configured." });
   }
+
+  const regNo = String(req.body?.reg_no || "").trim().toUpperCase();
   const matricNo = String(req.body?.matric_no || "").trim().toUpperCase();
-  if (!matricNo) {
-    return res.status(400).json({ error: "Matric number is required." });
+  const legacyIdentifier = String(req.body?.identifier || "").trim().toUpperCase();
+
+  if (!regNo && !matricNo && !legacyIdentifier) {
+    return res.status(400).json({
+      error: "Registration number is required (plus matric number for 200L and above).",
+    });
   }
 
   try {
-    const result = await pool.query(
-      `SELECT id, full_name, matric_no, current_level FROM students WHERE UPPER(matric_no) = $1`,
-      [matricNo]
-    );
-    const student = result.rows[0];
+    const studentCols = await getColumns(pool, "students");
+    const hasRegNo = studentCols.has("reg_no");
+    const hasProgram = studentCols.has("program");
+
+    const selectCols = [
+      "id",
+      "full_name",
+      "matric_no",
+      ...(hasRegNo ? ["reg_no"] : []),
+      "current_level",
+      ...(hasProgram ? ["program"] : []),
+    ];
+
+    let student = null;
+
+    if (regNo && hasRegNo) {
+      const byReg = await pool.query(
+        `SELECT ${selectCols.join(", ")} FROM students WHERE UPPER(COALESCE(reg_no, '')) = $1 LIMIT 1`,
+        [regNo]
+      );
+      student = byReg.rows[0] || null;
+    } else if (matricNo) {
+      const byMatric = await pool.query(
+        `SELECT ${selectCols.join(", ")} FROM students WHERE UPPER(COALESCE(matric_no, '')) = $1 LIMIT 1`,
+        [matricNo]
+      );
+      student = byMatric.rows[0] || null;
+    } else if (legacyIdentifier) {
+      const whereClause = hasRegNo
+        ? "UPPER(COALESCE(matric_no, '')) = $1 OR UPPER(COALESCE(reg_no, '')) = $1"
+        : "UPPER(COALESCE(matric_no, '')) = $1";
+      const byId = await pool.query(
+        `SELECT ${selectCols.join(", ")} FROM students WHERE ${whereClause} LIMIT 1`,
+        [legacyIdentifier]
+      );
+      student = byId.rows[0] || null;
+    }
+
     if (!student) {
       return res.status(401).json({ error: "Student record not found." });
+    }
+
+    const level = Number(student.current_level);
+    const dbMatric = String(student.matric_no || "").trim().toUpperCase();
+    const dbReg = hasRegNo ? String(student.reg_no || "").trim().toUpperCase() : "";
+
+    if (level === 100) {
+      if (matricNo && (!dbMatric || dbMatric !== matricNo)) {
+        return res.status(401).json({ error: "Matric number does not match this student." });
+      }
+      if (!regNo && legacyIdentifier && dbMatric !== legacyIdentifier && dbReg !== legacyIdentifier) {
+        return res.status(401).json({ error: "Student record not found." });
+      }
+    } else {
+      if (!regNo || !matricNo) {
+        return res.status(400).json({
+          error: "Both registration number and matric number are required for 200L and above.",
+        });
+      }
+      if (!dbReg || dbReg !== regNo || !dbMatric || dbMatric !== matricNo) {
+        return res.status(401).json({
+          error: "Registration number and matric number do not match a student record.",
+        });
+      }
     }
 
     const token = signToken(
       {
         role: "student",
         studentId: student.id,
-        matricNo: student.matric_no,
+        matricNo: student.matric_no || null,
+        regNo: student.reg_no || null,
         exp: Date.now() + SESSION_TTL_MS,
       },
       SESSION_SECRET
@@ -429,17 +562,7 @@ app.post("/api/auth/logout", (req, res) => {
 
 app.get("/api/auth/me", requireStudentAuth, async (req, res) => {
   try {
-    const studentCols = await getColumns(pool, "students");
-    const selectCols = ["id", "full_name", "matric_no", "current_level"].filter((c) =>
-      studentCols.has(c)
-    );
-    if (studentCols.has("reg_no")) selectCols.push("reg_no");
-
-    const result = await pool.query(
-      `SELECT ${selectCols.join(", ")} FROM students WHERE id = $1`,
-      [req.studentSession.studentId]
-    );
-    const student = result.rows[0];
+    const student = await getStudentRecord(pool, req.studentSession.studentId);
     if (!student) {
       return res.status(401).json({ error: "Student session invalid." });
     }
@@ -496,9 +619,67 @@ app.get("/api/claims", requireStudentAuth, async (req, res) => {
 
 app.get("/api/dues", requireStudentAuth, async (req, res) => {
   try {
+    const student = await getStudentRecord(pool, req.studentSession.studentId);
+    if (!student) {
+      return res.status(401).json({ error: "Student session invalid." });
+    }
+
+    const currentLevel = Number(student.current_level || 100);
+    const program = student.program ?? null;
+    const regNo = String(student.reg_no || "").trim().toUpperCase();
+
+    const hasCohortDues = await relationExists(pool, "cohort_dues");
+    if (hasCohortDues) {
+      const hasStudentLevelDues = await relationExists(pool, "student_level_dues");
+      const statusMap = new Map();
+
+      if (hasStudentLevelDues && regNo) {
+        const stRes = await pool.query(
+          `SELECT due_level, status FROM student_level_dues WHERE UPPER(reg_no) = $1`,
+          [regNo]
+        );
+        for (const r of stRes.rows) {
+          statusMap.set(Number(r.due_level), normalizeDueStatus(r.status));
+        }
+      }
+
+      const cdRes = await pool.query(
+        `
+        SELECT entry_level, due_level, session_label, amount_ngn, amount_words
+        FROM cohort_dues
+        WHERE entry_level = $1 AND due_level <= $1
+        ORDER BY due_level ASC
+        `,
+        [currentLevel]
+      );
+
+      const dues = cdRes.rows.map((row) => {
+        const dueLevel = Number(row.due_level);
+        const amount = Number(row.amount_ngn);
+        const words = String(row.amount_words || amountToWordsNaira(amount));
+        const status = statusMap.get(dueLevel) || "not_paid";
+
+        return {
+          id: `level-${dueLevel}`,
+          due_id: `level-${dueLevel}`,
+          due_code: `${dueLevel}L`,
+          due_title: `The course dues for ${dueLevel} level is ${words}`,
+          level: dueLevel,
+          session_label: row.session_label,
+          is_extra_year: false,
+          status,
+          amount,
+          amount_kobo: Math.round(amount * 100),
+          updated_at: null,
+        };
+      });
+
+      return res.json({ dues, current_level: currentLevel, program });
+    }
+
     const hasStudentDues = await relationExists(pool, "student_dues");
     if (!hasStudentDues) {
-      return res.json({ dues: [] });
+      return res.json({ dues: [], current_level: currentLevel, program });
     }
 
     const cols = await getColumns(pool, "student_dues");
@@ -509,7 +690,7 @@ app.get("/api/dues", requireStudentAuth, async (req, res) => {
       cols.has("label") ? "label AS due_title" : "code AS due_title",
       cols.has("level") ? "level" : "NULL::int AS level",
       cols.has("is_extra_year") ? "is_extra_year" : "false AS is_extra_year",
-      cols.has("status") ? "status" : "'unpaid' AS status",
+      cols.has("status") ? "status" : "'not_paid' AS status",
       cols.has("updated_at") ? "updated_at" : "NULL::timestamptz AS updated_at",
     ];
 
@@ -521,18 +702,32 @@ app.get("/api/dues", requireStudentAuth, async (req, res) => {
       selectParts.push("0::numeric AS amount");
     }
 
-    const orderBy = cols.has("code") ? "code ASC, id ASC" : "id ASC";
+    const whereLevelSql = cols.has("level") ? " AND COALESCE(level, 100) <= $2" : "";
+    const params = cols.has("level")
+      ? [req.studentSession.studentId, currentLevel]
+      : [req.studentSession.studentId];
 
     const result = await pool.query(
       `
       SELECT ${selectParts.join(", ")}
       FROM student_dues
-      WHERE student_id = $1
-      ORDER BY ${orderBy}
+      WHERE student_id = $1${whereLevelSql}
+      ORDER BY level ASC NULLS LAST, id ASC
       `,
-      [req.studentSession.studentId]
+      params
     );
-    return res.json({ dues: result.rows });
+
+    const dues = result.rows.map((r) => {
+      const lvl = Number(r.level || currentLevel);
+      const amt = Number(r.amount || 0);
+      return {
+        ...r,
+        status: normalizeDueStatus(r.status),
+        due_title: `The course dues for ${lvl} level is ${amountToWordsNaira(amt)}`,
+      };
+    });
+
+    return res.json({ dues, current_level: currentLevel, program });
   } catch (err) {
     console.error("GET /api/dues error:", err);
     return res.status(500).json({ error: "Failed to load dues." });
@@ -571,10 +766,41 @@ app.post(
     try {
       await client.query("BEGIN");
 
-      const hasStudentDues = await relationExists(client, "student_dues");
-      let dueRow = null;
-      if (hasStudentDues) {
-        dueRow = await resolveStudentDueRow(
+      const student = await getStudentRecord(client, req.studentSession.studentId);
+      if (!student) {
+        await client.query("ROLLBACK");
+        return res.status(401).json({ error: "Student session invalid." });
+      }
+      const currentLevel = Number(student.current_level || 100);
+      const requestedLevel = parseDueLevelFromId(dueId);
+
+      if (requestedLevel && requestedLevel > currentLevel) {
+        await client.query("ROLLBACK");
+        return res.status(403).json({
+          error: `You are not eligible to submit claims for ${requestedLevel} Level dues.`,
+        });
+      }
+
+      const hasCohortDues = await relationExists(client, "cohort_dues");
+      let persistedDueId = dueId;
+
+      if (hasCohortDues && requestedLevel) {
+        const cdRes = await client.query(
+          `
+          SELECT amount_ngn
+          FROM cohort_dues
+          WHERE entry_level = $1 AND due_level = $2
+          LIMIT 1
+          `,
+          [currentLevel, requestedLevel]
+        );
+        if (!cdRes.rows[0]) {
+          await client.query("ROLLBACK");
+          return res.status(403).json({ error: "Due is not available for your cohort." });
+        }
+        persistedDueId = `level-${requestedLevel}`;
+      } else if (await relationExists(client, "student_dues")) {
+        const dueRow = await resolveStudentDueRow(
           client,
           req.studentSession.studentId,
           dueId,
@@ -584,9 +810,9 @@ app.post(
           await client.query("ROLLBACK");
           return res.status(404).json({ error: "Student due not found." });
         }
+        persistedDueId = dueRow.id;
       }
 
-      const persistedDueId = dueRow?.id || dueId;
       const receiptKey = req.file ? path.basename(req.file.filename) : null;
       const claimCols = await getColumns(client, "payment_claims");
       const returningCols = ["id", "payment_ref", "amount_kobo", "receipt_key", "status"]
@@ -611,14 +837,12 @@ app.post(
         ]
       );
 
-      if (hasStudentDues) {
-        await updateStudentDueStatus(
-          client,
-          req.studentSession.studentId,
-          persistedDueId,
-          "pending"
-        );
-      }
+      await updateStudentDueStatus(
+        client,
+        req.studentSession.studentId,
+        persistedDueId,
+        "pending_confirmation"
+      );
 
       await client.query("COMMIT");
       return res.status(201).json({ claim: claimRes.rows[0] });
@@ -722,7 +946,9 @@ app.get("/api/finance/claims", requireFinanceAuth, async (req, res) => {
       joinSql = "LEFT JOIN students s ON s.id = pc.student_id";
       if (studentCols.has("full_name")) selectParts.push("s.full_name AS student_name");
       if (studentCols.has("matric_no")) selectParts.push("s.matric_no");
+      if (studentCols.has("reg_no")) selectParts.push("s.reg_no");
       if (studentCols.has("current_level")) selectParts.push("s.current_level");
+      if (studentCols.has("program")) selectParts.push("s.program");
     }
 
     const orderSql = timestampCol
@@ -804,9 +1030,7 @@ app.post("/api/finance/claims/:id/approve", requireFinanceAuth, async (req, res)
       [claim.id, req.financeSession.actor]
     );
 
-    if (await relationExists(client, "student_dues")) {
-      await updateStudentDueStatus(client, claim.student_id, claim.due_id, "paid");
-    }
+    await updateStudentDueStatus(client, claim.student_id, claim.due_id, "paid");
 
     await client.query("COMMIT");
     return res.json({ claim: updated.rows[0] });
@@ -859,9 +1083,7 @@ app.post("/api/finance/claims/:id/reject", requireFinanceAuth, async (req, res) 
       [claim.id, req.financeSession.actor, reason]
     );
 
-    if (await relationExists(client, "student_dues")) {
-      await updateStudentDueStatus(client, claim.student_id, claim.due_id, "unpaid");
-    }
+    await updateStudentDueStatus(client, claim.student_id, claim.due_id, "not_paid");
 
     await client.query("COMMIT");
     return res.json({ claim: updated.rows[0] });
@@ -922,7 +1144,6 @@ app.post(
         claimByRef.set(String(c.payment_ref || "").trim().toUpperCase(), c);
       }
 
-      const hasStudentDues = await relationExists(client, "student_dues");
       const results = [];
       let approvedCount = 0;
 
@@ -970,9 +1191,7 @@ app.post(
             `,
             [claim.id, req.financeSession.actor]
           );
-          if (hasStudentDues) {
-            await updateStudentDueStatus(client, claim.student_id, claim.due_id, "paid");
-          }
+          await updateStudentDueStatus(client, claim.student_id, claim.due_id, "paid");
           approvedCount += 1;
           results.push({ ...row, claim_id: claim.id, outcome: "approved" });
         } else {
