@@ -1,399 +1,239 @@
-const API_BASE =
-  window.location.protocol === "file:"
-    ? "http://localhost:4000"
-    : window.location.origin;
+const API_BASE = location.protocol === "file:" ? "http://localhost:4000" : location.origin;
+const $ = (id) => document.getElementById(id);
+const PER_PAGE = 10;
+let claims = [], status = "pending", page = 0, openId = null, blobUrl = null, toastTimer;
 
-const loginView = document.getElementById("loginView");
-const dashboardView = document.getElementById("dashboardView");
-const officerLabel = document.getElementById("officerLabel");
-const claimsBody = document.getElementById("claimsBody");
-const bannerMsg = document.getElementById("bannerMsg");
-const queueError = document.getElementById("queueError");
+// Never leave credentials in the address bar
+(() => {
+  const url = new URL(location.href);
+  ["username", "passcode", "password", "token"].forEach((k) => url.searchParams.delete(k));
+  history.replaceState({}, "", url);
+})();
 
-const receiptModal = document.getElementById("receiptModal");
-const receiptTitle = document.getElementById("receiptTitle");
-const receiptBody = document.getElementById("receiptBody");
-
-const rejectModal = document.getElementById("rejectModal");
-const rejectForm = document.getElementById("rejectForm");
-const rejectReason = document.getElementById("rejectReason");
-const rejectError = document.getElementById("rejectError");
-
-const csvFileInput = document.getElementById("csvFileInput");
-const previewCsvBtn = document.getElementById("previewCsvBtn");
-const applyCsvBtn = document.getElementById("applyCsvBtn");
-const reconSummary = document.getElementById("reconSummary");
-const reconResults = document.getElementById("reconResults");
-
-const SENSITIVE_QUERY_KEYS = ["username", "passcode", "password", "token"];
-
-let currentStatus = "pending";
-let pendingRejectClaimId = null;
-let activeBlobUrl = null;
-
-function scrubSensitiveUrlParams() {
-  const url = new URL(window.location.href);
-  let changed = false;
-  for (const key of SENSITIVE_QUERY_KEYS) {
-    if (url.searchParams.has(key)) {
-      url.searchParams.delete(key);
-      changed = true;
-    }
-  }
-  if (changed) {
-    window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
-  }
-}
-
-function escapeHtml(value) {
-  return String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function formatNaira(amount) {
-  const n = Number(amount || 0);
-  return "₦" + n.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const naira = (n) => "₦" + Number(n || 0).toLocaleString("en-NG", { minimumFractionDigits: 2 });
+const state = (c) => String(c.status || "pending").toLowerCase();
+const due = (c) => {
+  const raw = c.due_label || c.due_id || "—";
+  const level = String(raw).match(/[1-5]00/);
+  return level ? `${level[0]} Level dues` : raw;
+};
+const badge = (c) => `<span class="badge ${esc(state(c))}">${esc(state(c))}</span>`;
 
 async function api(path, options = {}) {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    credentials: "include",
-    headers: {
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
-      ...(options.headers || {}),
-    },
-  });
+  const json = typeof options.body === "string";
+  const res = await fetch(API_BASE + path, { ...options, credentials: "include", headers: json ? { "Content-Type": "application/json" } : {} });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data.error || `Request failed (${res.status})`);
-    err.status = res.status;
-    throw err;
+    if (res.status === 401 && !path.includes("/auth/")) show(false);
+    throw new Error(data.error || `Request failed (${res.status})`);
   }
   return data;
 }
 
-function showLogin() {
-  dashboardView.classList.add("hidden");
-  loginView.classList.remove("hidden");
-}
-
-function showDashboard(officer) {
-  officerLabel.textContent = `Officer: ${officer.username}`;
-  loginView.classList.add("hidden");
-  dashboardView.classList.remove("hidden");
-}
-
-function renderBadge(status) {
-  const s = String(status || "pending").toLowerCase();
-  const cls =
-    s === "verified" ? "badge-verified" :
-    s === "rejected" ? "badge-rejected" : "badge-pending";
-  return `<span class="badge ${cls}">${escapeHtml(s)}</span>`;
-}
-
-function renderClaims(claims) {
-  if (!claims.length) {
-    claimsBody.innerHTML = `<tr><td colspan="7" class="muted">No ${escapeHtml(currentStatus)} claims.</td></tr>`;
-    return;
+function show(signedIn, officer) {
+  $("app").hidden = !signedIn;
+  $("loginView").hidden = signedIn;
+  if (!signedIn) document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+  if (officer) {
+    $("officer").textContent = officer.username;
+    $("initial").textContent = officer.username.charAt(0).toUpperCase();
   }
-
-  claimsBody.innerHTML = claims.map((c) => {
-    const filename = String(c.receipt_key || "").split("/").pop();
-    const isPending = String(c.status || "").toLowerCase() === "pending";
-    const auditNote = c.rejection_reason
-      ? `<div class="msg-error" style="margin-top:4px;">Reason: ${escapeHtml(c.rejection_reason)}</div>`
-      : c.verified_by
-        ? `<div class="muted" style="margin-top:4px;">By ${escapeHtml(c.verified_by)}</div>`
-        : "";
-
-    return `
-      <tr>
-        <td>
-          <strong>${escapeHtml(c.student_name)}</strong><br />
-          <span class="muted">${escapeHtml(c.matric_no)} · L${escapeHtml(c.current_level)}</span>
-        </td>
-        <td>
-          ${escapeHtml(c.due_title)}<br />
-          <span class="muted">${escapeHtml(c.due_code || "")}</span>
-        </td>
-        <td>
-          <strong>${escapeHtml(c.payment_ref)}</strong><br />
-          <span class="muted">${escapeHtml(c.account_name)}</span>
-        </td>
-        <td>${formatNaira(c.amount)}</td>
-        <td>${renderBadge(c.status)}${auditNote}</td>
-        <td>
-          ${filename
-            ? `<button type="button" class="btn-ghost" data-receipt="${escapeHtml(filename)}" data-ref="${escapeHtml(c.payment_ref)}">View</button>`
-            : `<span class="muted">None</span>`}
-        </td>
-        <td>
-          ${isPending ? `
-            <div class="row">
-              <button type="button" class="btn-ok" data-approve="${escapeHtml(c.id)}">Approve</button>
-              <button type="button" class="btn-bad" data-reject="${escapeHtml(c.id)}">Reject</button>
-            </div>
-          ` : `<span class="muted">Finalized</span>`}
-        </td>
-      </tr>
-    `;
-  }).join("");
 }
 
-async function loadClaims() {
-  queueError.textContent = "";
+function toast(message) {
+  clearTimeout(toastTimer);
+  $("toast").textContent = message;
+  $("toast").hidden = false;
+  toastTimer = setTimeout(() => ($("toast").hidden = true), 3500);
+}
+
+function go(name) {
+  ["claims", "recon"].forEach((p) => ($(p).hidden = p !== name));
+  $("search").hidden = name !== "claims";
+  $("title").textContent = name === "claims" ? "Payment claims" : "Reconciliation";
+  document.querySelectorAll("[data-page]").forEach((b) => b.classList.toggle("on", b.dataset.page === name));
+}
+
+function render() {
+  const q = $("search").value.trim().toLowerCase();
+  const level = $("level").value;
+  const list = claims.filter((c) =>
+    (status === "all" || state(c) === status) &&
+    (!level || String(c.current_level) === level) &&
+    [c.student_name, c.matric_no, c.payment_ref, c.account_name].join(" ").toLowerCase().includes(q));
+  const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+  page = Math.min(page, pages - 1);
+  $("rows").innerHTML = list.slice(page * PER_PAGE, (page + 1) * PER_PAGE).map((c) => `
+    <tr data-id="${esc(c.id)}" tabindex="0">
+      <td><strong>${esc(c.student_name)}</strong><br><span class="muted">${esc(c.matric_no)} · ${esc(c.current_level)}L</span></td>
+      <td class="wide">${esc(due(c))}</td><td class="wide">${esc(c.payment_ref)}</td>
+      <td>${naira(c.amount)}</td><td>${badge(c)}</td>
+    </tr>`).join("") || `<tr><td colspan="5" class="empty">${q || level ? "No claims match your search." : "No claims here yet."}</td></tr>`;
+  $("count").textContent = `${list.length} claim(s) · page ${page + 1} of ${pages}`;
+  $("prev").disabled = page === 0;
+  $("next").disabled = page >= pages - 1;
+  document.querySelectorAll("[data-status]").forEach((b) => b.classList.toggle("on", b.dataset.status === status));
+
+  const pending = claims.filter((c) => state(c) === "pending");
+  const verified = claims.filter((c) => state(c) === "verified");
+  const sum = (a) => a.reduce((t, c) => t + Number(c.amount || 0), 0);
+  $("stats").innerHTML = [["Awaiting review", pending.length], ["Pending amount", naira(sum(pending))], ["Verified amount", naira(sum(verified))]]
+    .map(([k, v]) => `<div><span class="muted">${k}</span><strong>${v}</strong></div>`).join("");
+  $("bell").textContent = `🔔 ${pending.length}`;
+}
+
+async function load() {
+  $("error").textContent = "";
+  if (!claims.length) $("rows").innerHTML = `<tr><td colspan="5" class="empty">Loading claims…</td></tr>`;
   try {
-    const data = await api(`/api/finance/claims?status=${encodeURIComponent(currentStatus)}`);
-    renderClaims(data.claims || []);
+    claims = (await api("/api/finance/claims?status=all")).claims || [];
+    render();
   } catch (err) {
-    if (err.status === 401) {
-      showLogin();
-      return;
-    }
-    queueError.textContent = err.message;
+    $("error").textContent = err.message;
+    if (!claims.length) $("rows").innerHTML = "";
   }
 }
 
-function closeReceiptModal() {
-  receiptModal.classList.remove("open");
-  if (activeBlobUrl) {
-    URL.revokeObjectURL(activeBlobUrl);
-    activeBlobUrl = null;
-  }
-  receiptBody.innerHTML = "";
-}
-
-async function openReceipt(filename, ref) {
-  receiptTitle.textContent = `Receipt — ${ref || filename}`;
-  receiptBody.innerHTML = `<p class="muted">Loading receipt...</p>`;
-  receiptModal.classList.add("open");
-
+async function openClaim(id) {
+  const c = claims.find((x) => String(x.id) === id);
+  if (!c) return;
+  openId = id;
+  const file = String(c.receipt_key || "").split("/").pop();
+  const rows = [["Student", c.student_name], ["Matric no.", c.matric_no], ["Due", due(c)], ["Amount", naira(c.amount)], ["Reference", c.payment_ref], ["Sender", c.account_name], ["Reason", c.rejection_reason], ["Verified by", c.verified_by]];
+  $("detail").innerHTML = `
+    <form method="dialog" class="row" style="margin:0"><h2>Claim details</h2><button>Close</button></form>
+    <p style="margin-top:16px">${badge(c)}</p>
+    <dl>${rows.filter((r) => r[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+    <div id="receipt" class="muted">${file ? "Loading receipt…" : "No receipt attached."}</div>
+    <p id="actionError" class="err"></p>
+    ${state(c) === "pending" ? `<div class="row"><button class="danger" data-act="reject">Reject</button><button class="primary" data-act="approve">Approve</button></div>` : ""}`;
+  $("detail").showModal();
+  if (!file) return;
   try {
-    const res = await fetch(`${API_BASE}/api/finance/receipts/${encodeURIComponent(filename)}`, {
-      credentials: "include",
-    });
-    if (!res.ok) throw new Error(`Failed to fetch receipt (${res.status})`);
-
+    const res = await fetch(`${API_BASE}/api/finance/receipts/${encodeURIComponent(file)}`, { credentials: "include" });
+    if (!res.ok) throw new Error(`Couldn't load the receipt (${res.status})`);
     const blob = await res.blob();
-    if (activeBlobUrl) URL.revokeObjectURL(activeBlobUrl);
-    activeBlobUrl = URL.createObjectURL(blob);
-
-    if (blob.type === "application/pdf") {
-      receiptBody.innerHTML = `<iframe class="receipt-frame" src="${activeBlobUrl}"></iframe>`;
-    } else {
-      receiptBody.innerHTML = `<img class="receipt-img" src="${activeBlobUrl}" alt="Payment receipt" />`;
-    }
+    if (openId !== id || !$("detail").open) return;
+    if (blobUrl) URL.revokeObjectURL(blobUrl);
+    blobUrl = URL.createObjectURL(blob);
+    const tag = blob.type === "application/pdf" ? "iframe" : "img";
+    $("receipt").innerHTML = `<${tag} class="receipt" src="${blobUrl}" title="Payment receipt" alt="Payment receipt"></${tag}>`;
   } catch (err) {
-    receiptBody.innerHTML = `<p class="msg-error">${escapeHtml(err.message)}</p>`;
+    if (openId === id) $("receipt").textContent = err.message;
   }
 }
 
-async function runReconcile(apply) {
-  const file = csvFileInput.files?.[0];
-  if (!file) {
-    reconSummary.innerHTML = `<span class="msg-error">Choose a bank statement CSV file first.</span>`;
+$("detail").addEventListener("click", async (e) => {
+  const button = e.target.closest("[data-act]");
+  if (!button) return;
+  if (button.dataset.act === "reject") {
+    $("reason").value = $("rejectError").textContent = "";
+    return $("reject").showModal();
+  }
+  // Two-step approval guards against accidental taps
+  if (!button.dataset.sure) {
+    button.dataset.sure = "1";
+    button.textContent = "Confirm approval";
     return;
   }
-
-  previewCsvBtn.disabled = true;
-  applyCsvBtn.disabled = true;
-  reconSummary.textContent = apply ? "Applying matched claims..." : "Previewing CSV matches...";
-
+  button.disabled = true;
   try {
-    const form = new FormData();
-    form.append("csv", file);
-    form.append("apply", String(apply));
+    await api(`/api/finance/claims/${encodeURIComponent(openId)}/approve`, { method: "POST" });
+    $("detail").close();
+    toast("Claim approved. Due marked as paid.");
+    load();
+  } catch (err) {
+    button.disabled = false;
+    $("actionError").textContent = err.message;
+  }
+});
 
-    const res = await fetch(`${API_BASE}/api/finance/reconcile-csv`, {
-      method: "POST",
-      credentials: "include",
-      body: form,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(data.error || `Reconciliation failed (${res.status})`);
-    }
+$("rejectForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const reason = $("reason").value.trim();
+  if (!reason) return ($("rejectError").textContent = "Enter a reason.");
+  try {
+    await api(`/api/finance/claims/${encodeURIComponent(openId)}/reject`, { method: "POST", body: JSON.stringify({ reason }) });
+    $("reject").close();
+    $("detail").close();
+    toast("Claim rejected. Due returned to unpaid.");
+    load();
+  } catch (err) {
+    $("rejectError").textContent = err.message;
+  }
+});
 
+async function reconcile(apply) {
+  const file = $("csv").files[0];
+  if (!file) return ($("summary").textContent = "Choose a CSV file first.");
+  $("preview").disabled = $("apply").disabled = true;
+  $("summary").textContent = apply ? "Approving matched claims…" : "Checking matches…";
+  try {
+    const body = new FormData();
+    body.append("csv", file);
+    body.append("apply", String(apply));
+    const data = await api("/api/finance/reconcile-csv", { method: "POST", body });
     const s = data.summary || {};
-    reconSummary.innerHTML =
-      `<span class="msg-ok" style="display:inline; margin:0;">` +
-      `${apply ? "Applied" : "Preview"}: ${s.ready_or_approved || 0} matched, ` +
-      `${s.amount_mismatch || 0} amount mismatches, ${s.unmatched_bank_row || 0} unmatched, ` +
-      `${s.already_processed || 0} already processed, ${s.invalid_row || 0} invalid.</span>`;
-
-    applyCsvBtn.disabled = apply || (s.ready_or_approved || 0) === 0;
-
-    reconResults.innerHTML = `
-      <table>
-        <thead>
-          <tr>
-            <th>Row</th>
-            <th>Reference</th>
-            <th>Bank Amount</th>
-            <th>Outcome</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${(data.results || []).map((r) => `
-            <tr>
-              <td>${escapeHtml(r.row)}</td>
-              <td>${escapeHtml(r.payment_ref)}</td>
-              <td>${r.amount != null ? formatNaira(r.amount) : "—"}</td>
-              <td>${escapeHtml(r.outcome)}</td>
-            </tr>
-          `).join("")}
-        </tbody>
-      </table>
-    `;
-
+    $("summary").textContent = `${apply ? "Applied" : "Preview"}: ${s.ready_or_approved || 0} matched, ${s.amount_mismatch || 0} amount mismatches, ${s.unmatched_bank_row || 0} unmatched, ${s.already_processed || 0} already processed, ${s.invalid_row || 0} invalid.`;
+    $("apply").disabled = apply || !s.ready_or_approved;
+    $("results").innerHTML = `<table><thead><tr><th>Row</th><th>Reference</th><th>Bank amount</th><th>Outcome</th></tr></thead><tbody>${(data.results || []).map((r) => `<tr><td>${esc(r.row)}</td><td>${esc(r.payment_ref)}</td><td>${r.amount != null ? naira(r.amount) : "—"}</td><td>${esc(String(r.outcome).replace(/_/g, " "))}</td></tr>`).join("")}</tbody></table>`;
     if (apply) {
-      bannerMsg.textContent = `Reconciled ${data.approved_count || 0} claim(s).`;
-      await loadClaims();
+      toast(`Reconciled ${data.approved_count || 0} claim(s).`);
+      load();
     }
   } catch (err) {
-    reconSummary.innerHTML = `<span class="msg-error">${escapeHtml(err.message)}</span>`;
+    $("summary").textContent = err.message;
   } finally {
-    previewCsvBtn.disabled = false;
+    $("preview").disabled = false;
   }
 }
 
-const loginForm = document.getElementById("loginForm");
-const usernameInput = document.getElementById("username");
-const passcodeInput = document.getElementById("passcode");
-
-loginForm.setAttribute("method", "post");
-loginForm.setAttribute("action", "#");
-loginForm.addEventListener("submit", async (e) => {
+$("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  e.stopPropagation();
-  scrubSensitiveUrlParams();
-
-  document.getElementById("loginError").textContent = "";
-  const username = usernameInput.value.trim();
-  const passcode = passcodeInput.value;
-
+  $("loginError").textContent = "";
   try {
-    const data = await api("/api/finance/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ username, passcode }),
-    });
-    passcodeInput.value = "";
-    showDashboard(data.officer);
-    await loadClaims();
+    const data = await api("/api/finance/auth/login", { method: "POST", body: JSON.stringify({ username: $("username").value.trim(), passcode: $("passcode").value }) });
+    show(true, data.officer);
+    load();
   } catch (err) {
-    passcodeInput.value = "";
-    document.getElementById("loginError").textContent = err.message;
+    $("loginError").textContent = err.message;
+  }
+  $("passcode").value = "";
+});
+
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest("button, tr[data-id]");
+  if (!t) return;
+  if (t.dataset.set) setTheme(t.dataset.set);
+  if (t.dataset.page) go(t.dataset.page);
+  if (t.dataset.status) { status = t.dataset.status; page = 0; render(); }
+  if (t.dataset.id) openClaim(t.dataset.id);
+  if ("logout" in t.dataset) {
+    await api("/api/finance/auth/logout", { method: "POST" }).catch(() => {});
+    claims = [];
+    show(false);
   }
 });
+$("rows").addEventListener("keydown", (e) => e.key === "Enter" && e.target.dataset.id && openClaim(e.target.dataset.id));
+$("search").addEventListener("input", () => { page = 0; render(); });
+$("level").addEventListener("change", () => { page = 0; render(); });
+$("prev").onclick = () => { page--; render(); };
+$("next").onclick = () => { page++; render(); };
+$("refresh").onclick = load;
+$("bell").onclick = () => { status = "pending"; page = 0; $("search").value = $("level").value = ""; go("claims"); render(); };
+$("more").onclick = () => $("moreSheet").showModal();
+$("cancel").onclick = () => $("reject").close();
+$("preview").onclick = () => reconcile(false);
+$("apply").onclick = () => reconcile(true);
+$("csv").onchange = () => { $("apply").disabled = true; $("summary").textContent = $("results").innerHTML = ""; };
 
-document.getElementById("logoutBtn").addEventListener("click", async () => {
-  await api("/api/finance/auth/logout", { method: "POST" }).catch(() => {});
-  passcodeInput.value = "";
-  showLogin();
-});
+go("claims");
+setTheme(window.theme || "system");
+api("/api/finance/auth/me").then((me) => { show(true, me.officer); load(); }).catch(() => show(false));
 
-document.getElementById("refreshBtn").addEventListener("click", () => {
-  bannerMsg.textContent = "";
-  loadClaims();
-});
-
-document.getElementById("statusTabs").addEventListener("click", (e) => {
-  const btn = e.target.closest("button[data-status]");
-  if (!btn) return;
-  currentStatus = btn.dataset.status;
-  document.querySelectorAll("#statusTabs .tab").forEach((t) => {
-    t.classList.toggle("active", t === btn);
-  });
-  bannerMsg.textContent = "";
-  loadClaims();
-});
-
-claimsBody.addEventListener("click", async (e) => {
-  const receiptBtn = e.target.closest("button[data-receipt]");
-  if (receiptBtn) {
-    openReceipt(receiptBtn.dataset.receipt, receiptBtn.dataset.ref);
-    return;
-  }
-
-  const approveBtn = e.target.closest("button[data-approve]");
-  if (approveBtn) {
-    const id = approveBtn.dataset.approve;
-    approveBtn.disabled = true;
-    queueError.textContent = "";
-    try {
-      await api(`/api/finance/claims/${encodeURIComponent(id)}/approve`, { method: "POST" });
-      bannerMsg.textContent = "Claim approved and student due marked as paid.";
-      await loadClaims();
-    } catch (err) {
-      queueError.textContent = err.message;
-      approveBtn.disabled = false;
-    }
-    return;
-  }
-
-  const rejectBtn = e.target.closest("button[data-reject]");
-  if (rejectBtn) {
-    pendingRejectClaimId = rejectBtn.dataset.reject;
-    rejectReason.value = "";
-    rejectError.textContent = "";
-    rejectModal.classList.add("open");
-  }
-});
-
-rejectForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  if (!pendingRejectClaimId) return;
-  rejectError.textContent = "";
-
-  try {
-    await api(`/api/finance/claims/${encodeURIComponent(pendingRejectClaimId)}/reject`, {
-      method: "POST",
-      body: JSON.stringify({ reason: rejectReason.value.trim() }),
-    });
-    rejectModal.classList.remove("open");
-    pendingRejectClaimId = null;
-    bannerMsg.textContent = "Claim rejected and due returned to unpaid.";
-    await loadClaims();
-  } catch (err) {
-    rejectError.textContent = err.message;
-  }
-});
-
-csvFileInput.addEventListener("change", () => {
-  applyCsvBtn.disabled = true;
-  reconSummary.textContent = "";
-  reconResults.innerHTML = "";
-});
-previewCsvBtn.addEventListener("click", () => runReconcile(false));
-applyCsvBtn.addEventListener("click", () => runReconcile(true));
-
-document.getElementById("closeReceiptBtn").addEventListener("click", closeReceiptModal);
-receiptModal.addEventListener("click", (e) => {
-  if (e.target === receiptModal) closeReceiptModal();
-});
-
-function closeRejectModal() {
-  rejectModal.classList.remove("open");
-  pendingRejectClaimId = null;
-}
-document.getElementById("closeRejectBtn").addEventListener("click", closeRejectModal);
-document.getElementById("cancelRejectBtn").addEventListener("click", closeRejectModal);
-rejectModal.addEventListener("click", (e) => {
-  if (e.target === rejectModal) closeRejectModal();
-});
-
-(async function init() {
-  scrubSensitiveUrlParams();
-  try {
-    const me = await api("/api/finance/auth/me");
-    showDashboard(me.officer);
-    await loadClaims();
-  } catch {
-    showLogin();
-  }
-})();
+// Clicking outside a panel closes it
+document.querySelectorAll("dialog").forEach((d) => d.addEventListener("mousedown", (e) => {
+  const r = d.getBoundingClientRect();
+  if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close();
+}));

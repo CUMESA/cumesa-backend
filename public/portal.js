@@ -1,0 +1,183 @@
+const API_BASE =
+  location.port === "4000" || location.protocol === "https:"
+    ? ""
+    : `${location.protocol}//${location.hostname}:4000`;
+const $ = (id) => document.getElementById(id);
+let student = null, dues = [], claims = [], toastTimer;
+
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const naira = (n) => "₦" + Number(n || 0).toLocaleString("en-NG", { minimumFractionDigits: 2 });
+const levelOf = (d) => Number(d.level ?? student.current_level ?? 100);
+const titleOf = (d) => d.due_title || `${levelOf(d)} Level course dues`;
+
+// Rejected stays "rejected" (it used to be shown as "not paid")
+function statusOf(raw) {
+  const s = String(raw || "").trim().toLowerCase();
+  if (["paid", "verified", "approved"].includes(s)) return ["verified", "Paid"];
+  if (s.startsWith("pending")) return ["pending", "Under review"];
+  if (s === "rejected") return ["rejected", "Rejected"];
+  return ["", "Not paid"];
+}
+const badge = (raw) => `<span class="badge ${statusOf(raw)[0]}">${statusOf(raw)[1]}</span>`;
+
+async function api(path, options = {}) {
+  const res = await fetch(API_BASE + path, { ...options, credentials: "include" });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401 && !path.startsWith("/api/auth/")) show(false);
+    throw new Error(data.error || `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+function show(signedIn) {
+  $("app").hidden = !signedIn;
+  $("loginView").hidden = signedIn;
+  if (!signedIn) {
+    document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+    student = null;
+    dues = claims = [];
+  }
+}
+
+function go(page) {
+  ["dues", "history"].forEach((p) => ($(p).hidden = p !== page));
+  $("title").textContent = page === "dues" ? "My dues" : "Payment history";
+  $("search").hidden = page !== "history";
+  document.querySelectorAll("[data-page]").forEach((b) => b.classList.toggle("on", b.dataset.page === page));
+}
+
+function renderHeader() {
+  const name = String(student.full_name || "").trim() || "Student";
+  $("name").textContent = name;
+  $("initial").textContent = name[0].toUpperCase();
+  const matric = student.matric_no || (Number(student.current_level) === 100 ? "N/A" : "-");
+  $("meta").textContent = [student.program, `${student.current_level || 100} Level`, `Reg ${student.reg_no || "-"}`, `Matric ${matric}`].filter(Boolean).join(" · ");
+}
+
+function renderDues() {
+  const sum = (list) => list.reduce((t, d) => t + Number(d.amount || 0), 0);
+  $("balance").textContent = naira(sum(dues.filter((d) => statusOf(d.status)[0] !== "verified")));
+  const review = sum(dues.filter((d) => statusOf(d.status)[0] === "pending"));
+  $("review").textContent = review ? `Includes ${naira(review)} under review` : "";
+  $("dueList").innerHTML = dues.map((d, i) => `
+    <div class="item">
+      <strong>${esc(titleOf(d))}</strong><strong>${naira(d.amount)}</strong>
+      ${badge(d.status)}
+      <span>${["", "rejected"].includes(statusOf(d.status)[0]) ? `<button class="primary" data-due="${i}">Submit payment</button>` : ""}</span>
+    </div>`).join("") || `<p class="empty">No dues recorded for you yet.</p>`;
+}
+
+function renderClaims() {
+  const q = $("search").value.trim().toLowerCase();
+  const list = claims.filter((c) => `${c.payment_ref} ${c.account_name}`.toLowerCase().includes(q));
+  $("claimList").innerHTML = list.map((c) => {
+    const note = c.rejection_reason || c.review_note || c.note;
+    return `
+    <div class="item">
+      <strong>${esc(c.payment_ref || c.reference || c.id)}</strong><strong>${naira(c.amount)}</strong>
+      <span class="muted">${esc(c.account_name || "-")}</span>${badge(c.status)}
+      ${note ? `<span class="err">${esc(note)}</span>` : ""}
+    </div>`;
+  }).join("") || `<p class="empty">${q ? "No payments match your search." : "No payment claims submitted yet."}</p>`;
+  $("bell").textContent = `🔔 ${claims.filter((c) => statusOf(c.status)[0] === "rejected").length}`;
+}
+
+async function load() {
+  renderHeader();
+  show(true);
+  $("error").textContent = "";
+  $("balance").textContent = "…";
+  $("dueList").innerHTML = `<p class="empty">Loading your dues…</p>`;
+  try {
+    const [d, c] = await Promise.all([api("/api/dues"), api("/api/claims")]);
+    if (d.program) student.program = d.program;
+    dues = (d.dues || []).filter((x) => levelOf(x) <= Number(student.current_level || 100)).sort((a, b) => levelOf(a) - levelOf(b));
+    claims = c.claims || [];
+    renderHeader();
+    renderDues();
+    renderClaims();
+  } catch (err) {
+    if (!student) return;
+    // Never show a ₦0.00 balance just because loading failed
+    $("balance").textContent = "—";
+    $("dueList").innerHTML = "";
+    $("error").textContent = `${err.message}. Refresh the page to try again.`;
+  }
+}
+
+function openClaim(due) {
+  $("claimForm").reset();
+  $("claimError").textContent = "";
+  $("dueId").value = due.due_id ?? due.id ?? `level-${levelOf(due)}`;
+  $("claimMeta").textContent = `${titleOf(due)} · ${naira(due.amount)}`;
+  $("amount").value = Number(due.amount) > 0 ? Number(due.amount).toFixed(2) : "";
+  $("paymentDate").value = new Date().toISOString().slice(0, 10);
+  $("accountName").value = student.full_name || "";
+  $("claim").showModal();
+}
+
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("loginError").textContent = "";
+  const reg_no = $("regNo").value.trim();
+  if (!reg_no) return ($("loginError").textContent = "Enter your registration number.");
+  $("loginBtn").disabled = true;
+  try {
+    const data = await api("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reg_no, matric_no: $("matricNo").value.trim() || null }),
+    });
+    if (!data.student) throw new Error("Unable to sign in. Check your details.");
+    student = data.student;
+    go("dues");
+    load();
+  } catch (err) {
+    $("loginError").textContent = err.message;
+  } finally {
+    $("loginBtn").disabled = false;
+  }
+});
+
+$("claimForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("claimError").textContent = "";
+  $("submit").disabled = true;
+  $("submit").textContent = "Submitting…";
+  try {
+    await api("/api/claims", { method: "POST", body: new FormData($("claimForm")) });
+    $("claim").close();
+    $("toast").textContent = "Claim submitted for review.";
+    $("toast").hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => ($("toast").hidden = true), 3500);
+    load();
+  } catch (err) {
+    $("claimError").textContent = err.message;
+  } finally {
+    $("submit").disabled = false;
+    $("submit").textContent = "Submit claim";
+  }
+});
+
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest("button");
+  if (!t) return;
+  if (t.dataset.set) setTheme(t.dataset.set);
+  if (t.dataset.page) go(t.dataset.page);
+  if (t.dataset.due) openClaim(dues[t.dataset.due]);
+  if ("logout" in t.dataset && confirm("Are you sure you want to sign out?")) {
+    await api("/api/auth/logout", { method: "POST" }).catch(() => {});
+    $("loginForm").reset();
+    show(false);
+  }
+});
+$("search").addEventListener("input", renderClaims);
+$("bell").onclick = () => go("history");
+$("more").onclick = () => $("moreSheet").showModal();
+$("cancel").onclick = () => $("claim").close();
+
+go("dues");
+setTheme(window.theme || "system");
+api("/api/auth/me").then((me) => { student = me.student; return student ? load() : show(false); }).catch(() => show(false));

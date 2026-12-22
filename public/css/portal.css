@@ -1,0 +1,8 @@
+.narrow{max-width:760px}
+.balance{display:grid;padding:16px 0 28px}
+.balance strong{font-size:34px;letter-spacing:-.03em}
+.item{display:grid;grid-template-columns:1fr auto;gap:4px 16px;padding:16px 0;border-bottom:1px solid var(--line)}
+.item > :nth-child(even){justify-self:end;text-align:right}
+.item button{margin-top:6px}
+.account{display:grid;gap:2px;margin:16px 0}
+.account strong{font-size:22px;letter-spacing:.04em}
