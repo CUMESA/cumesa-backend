@@ -5,7 +5,7 @@
   .loader svg{width:88px;height:88px;overflow:visible}
   .coin{fill:var(--brass);stroke:var(--bg);stroke-width:2;animation:coin 1.8s ease-in-out infinite}
   .coin:nth-of-type(2){animation-delay:.15s}.coin:nth-of-type(3){animation-delay:.3s}
-  .tick{fill:none;stroke:var(--blue);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;animation:tick 1.8s ease-in-out infinite}
+  .tick{fill:none;stroke:var(--text);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;animation:tick 1.8s ease-in-out infinite}
   @keyframes coin{0%{opacity:0;transform:translateY(-18px)}25%,85%{opacity:1;transform:none}100%{opacity:0}}
   @keyframes tick{0%,40%{stroke-dashoffset:40;opacity:0}45%{opacity:1}70%,85%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
   @media(prefers-reduced-motion:reduce){.coin,.tick{animation:none}}

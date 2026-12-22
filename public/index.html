@@ -19,9 +19,9 @@ setTheme(window.theme||"system");
 matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme(window.theme));
 </script>
 </head>
-<body>
+<body class="student">
 <section id="loginView" class="login" hidden>
-  <div class="hero"><div class="plate"><img src="cumesa-logo.png" alt="CUMESA crest"></div><h2>Your dues, <em>clear and settled.</em></h2><p>See what you owe, send proof of payment and follow it until it is confirmed.</p></div>
+  <div class="hero"><div class="plate"><img src="cumesa-logo.png" alt="CUMESA crest"></div><h2>Course dues,<br>on record.</h2><p>Mechanical Engineering Students’ Association, Covenant University. See what you owe and follow every payment.</p></div>
   <div class="enter">
   <div><h1>Hello there</h1><p class="muted">Sign in to see your course dues.</p></div>
   <form id="loginForm" novalidate>
@@ -36,23 +36,23 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
 <div id="app" hidden>
   <nav class="side">
     <div class="brand"><img src="cumesa-logo.png" alt=""><span>CUMESA Finance<small>Student portal</small></span></div>
-    <button class="nav" data-page="dues"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>My dues</button>
-    <button class="nav" data-page="history"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"/></svg>Payment history</button>
-    <a class="nav" data-paid target="_blank" rel="noopener noreferrer" hidden>See who’s paid ↗</a>
+    <button class="nav" data-page="dues"><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a8,8,0,0,1-8,8H128a8,8,0,0,1,0-16h88A8,8,0,0,1,224,128ZM128,72h88a8,8,0,0,0,0-16H128a8,8,0,0,0,0,16Zm88,112H128a8,8,0,0,0,0,16h88a8,8,0,0,0,0-16ZM82.34,42.34,56,68.69,45.66,58.34A8,8,0,0,0,34.34,69.66l16,16a8,8,0,0,0,11.32,0l32-32A8,8,0,0,0,82.34,42.34Zm0,64L56,132.69,45.66,122.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32,0l32-32a8,8,0,0,0-11.32-11.32Zm0,64L56,196.69,45.66,186.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32,0l32-32a8,8,0,0,0-11.32-11.32Z"/></svg>My dues</button>
+    <button class="nav" data-page="history"><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="M136,80v43.47l36.12,21.67a8,8,0,0,1-8.24,13.72l-40-24A8,8,0,0,1,120,128V80a8,8,0,0,1,16,0Zm-8-48A95.44,95.44,0,0,0,60.08,60.15C52.81,67.51,46.35,74.59,40,82V64a8,8,0,0,0-16,0v40a8,8,0,0,0,8,8H72a8,8,0,0,0,0-16H49c7.15-8.42,14.27-16.35,22.39-24.57a80,80,0,1,1,1.66,114.75,8,8,0,1,0-11,11.64A96,96,0,1,0,128,32Z"/></svg>Payment history</button>
+    <a class="nav" data-paid target="_blank" rel="noopener noreferrer" hidden>See who’s paid <svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="M200,64V168a8,8,0,0,1-16,0V83.31L69.66,197.66a8,8,0,0,1-11.32-11.32L172.69,72H88a8,8,0,0,1,0-16H192A8,8,0,0,1,200,64Z"/></svg></a>
     <div class="seg theme"><button data-set="light">Light</button><button data-set="dark">Dark</button><button data-set="system">System</button></div>
-    <button class="nav" data-logout><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H5v16h4M15 8l4 4-4 4M19 12H9"/></svg>Sign out</button>
+    <button class="nav" data-logout><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="M120,216a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V40a8,8,0,0,1,8-8h64a8,8,0,0,1,0,16H56V208h56A8,8,0,0,1,120,216Zm109.66-93.66-40-40a8,8,0,0,0-11.32,11.32L204.69,120H112a8,8,0,0,0,0,16h92.69l-26.35,26.34a8,8,0,0,0,11.32,11.32l40-40A8,8,0,0,0,229.66,122.34Z"/></svg>Sign out</button>
   </nav>
   <main>
     <header class="top">
       <h1 id="title"></h1>
       <input id="search" type="search" placeholder="Search reference or sender" aria-label="Search payments">
-      <button id="bell" aria-label="Rejected payments"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/></svg></button>
+      <button id="bell" aria-label="Rejected payments"><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="M221.8,175.94C216.25,166.38,208,139.33,208,104a80,80,0,1,0-160,0c0,35.34-8.26,62.38-13.81,71.94A16,16,0,0,0,48,200H88.81a40,40,0,0,0,78.38,0H208a16,16,0,0,0,13.8-24.06ZM128,216a24,24,0,0,1-22.62-16h45.24A24,24,0,0,1,128,216ZM48,184c7.7-13.24,16-43.92,16-80a64,64,0,1,1,128,0c0,36.05,8.28,66.73,16,80Z"/></svg></button>
       <div class="who"><b id="initial"></b><span id="name"></span></div>
     </header>
     <section id="dues" class="page narrow">
       <p id="meta" class="muted"></p>
-      <div class="balance"><span class="muted">Outstanding balance</span><strong id="balance"></strong><span id="review" class="muted"></span><div class="meter"><i id="meter"></i></div><span id="paidNote" class="muted"></span></div>
-      <a class="paid-link" data-paid target="_blank" rel="noopener noreferrer" hidden><span><strong>See who’s paid</strong><span class="muted">Search your name or a coursemate’s on the payment checker.</span></span><b>↗</b></a>
+      <div class="balance"><span class="muted">You owe</span><strong id="balance"></strong><span id="review" class="muted"></span><div class="meter"><i id="meter"></i></div><span id="paidNote" class="muted"></span></div>
+      <a class="paid-link" data-paid target="_blank" rel="noopener noreferrer" hidden><span><strong>See who’s paid</strong><span class="muted">Search your name or a coursemate’s on the payment checker.</span></span><b><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="M200,64V168a8,8,0,0,1-16,0V83.31L69.66,197.66a8,8,0,0,1-11.32-11.32L172.69,72H88a8,8,0,0,1,0-16H192A8,8,0,0,1,200,64Z"/></svg></b></a>
       <p id="error" class="err" role="alert"></p>
       <div id="dueList"></div>
     </section>
@@ -61,16 +61,16 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
     </section>
   </main>
   <nav class="bottom">
-    <button class="nav" data-page="dues"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Dues</button>
-    <button class="nav" data-page="history"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"/></svg>History</button>
-    <button class="nav" id="more"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>More</button>
+    <button class="nav" data-page="dues"><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a8,8,0,0,1-8,8H128a8,8,0,0,1,0-16h88A8,8,0,0,1,224,128ZM128,72h88a8,8,0,0,0,0-16H128a8,8,0,0,0,0,16Zm88,112H128a8,8,0,0,0,0,16h88a8,8,0,0,0,0-16ZM82.34,42.34,56,68.69,45.66,58.34A8,8,0,0,0,34.34,69.66l16,16a8,8,0,0,0,11.32,0l32-32A8,8,0,0,0,82.34,42.34Zm0,64L56,132.69,45.66,122.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32,0l32-32a8,8,0,0,0-11.32-11.32Zm0,64L56,196.69,45.66,186.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32,0l32-32a8,8,0,0,0-11.32-11.32Z"/></svg>Dues</button>
+    <button class="nav" data-page="history"><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="M136,80v43.47l36.12,21.67a8,8,0,0,1-8.24,13.72l-40-24A8,8,0,0,1,120,128V80a8,8,0,0,1,16,0Zm-8-48A95.44,95.44,0,0,0,60.08,60.15C52.81,67.51,46.35,74.59,40,82V64a8,8,0,0,0-16,0v40a8,8,0,0,0,8,8H72a8,8,0,0,0,0-16H49c7.15-8.42,14.27-16.35,22.39-24.57a80,80,0,1,1,1.66,114.75,8,8,0,1,0-11,11.64A96,96,0,1,0,128,32Z"/></svg>History</button>
+    <button class="nav" id="more"><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"/></svg>More</button>
   </nav>
 </div>
 
 <dialog id="moreSheet">
   <h2>More</h2>
   <div class="seg" style="margin-top:16px"><button data-set="light">Light</button><button data-set="dark">Dark</button><button data-set="system">System</button></div>
-  <p style="margin-top:16px"><a data-paid target="_blank" rel="noopener noreferrer" hidden>See who’s paid ↗</a></p>
+  <p style="margin-top:16px"><a data-paid target="_blank" rel="noopener noreferrer" hidden>See who’s paid <svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="M200,64V168a8,8,0,0,1-16,0V83.31L69.66,197.66a8,8,0,0,1-11.32-11.32L172.69,72H88a8,8,0,0,1,0-16H192A8,8,0,0,1,200,64Z"/></svg></a></p>
   <form method="dialog" class="row"><button type="button" class="danger" data-logout>Sign out</button><button>Close</button></form>
 </dialog>
 

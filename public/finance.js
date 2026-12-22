@@ -49,6 +49,7 @@ function toast(message) {
 }
 
 function go(name) {
+  if ($("detail").open) $("detail").close();
   ["claims", "recon"].forEach((p) => ($(p).hidden = p !== name));
   $("search").hidden = name !== "claims";
   $("title").textContent = name === "claims" ? "Payment claims" : "Reconciliation";
@@ -65,7 +66,7 @@ function render() {
   const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
   page = Math.min(page, pages - 1);
   $("rows").innerHTML = list.slice(page * PER_PAGE, (page + 1) * PER_PAGE).map((c) => `
-    <tr data-id="${esc(c.id)}" tabindex="0">
+    <tr class="${$("detail").open && String(c.id) === openId ? "sel" : ""}" data-id="${esc(c.id)}" tabindex="0">
       <td><div class="person"><i class="av">${esc(String(c.student_name || "?").split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase())}</i><span><strong>${esc(c.student_name)}</strong><br><span class="muted">${esc(c.matric_no || c.reg_no)} · ${esc(c.current_level)}L</span></span></div></td>
       <td class="wide">${esc(due(c))}</td><td class="wide">${esc(c.payment_ref)}</td>
       <td>${naira(c.amount)}</td><td>${badge(c)}</td>
@@ -108,7 +109,13 @@ async function openClaim(id) {
     <div id="receipt" class="muted">${file ? "Loading receipt…" : "No receipt attached."}</div>
     <p id="actionError" class="err"></p>
     ${state(c) === "pending" ? `<div class="row"><button class="danger" data-act="reject">Reject</button><button class="primary" data-act="approve">Approve</button></div>` : ""}`;
-  $("detail").showModal();
+  // Wide screens keep the register usable beside the claim
+  const wide = matchMedia("(min-width:1100px)").matches;
+  if ($("detail").open) $("detail").close();
+  if (wide) $("detail").show();
+  else $("detail").showModal();
+  document.body.classList.toggle("split", wide);
+  document.querySelectorAll("tr[data-id]").forEach((row) => row.classList.toggle("sel", row.dataset.id === id));
   if (!file) return;
   try {
     const res = await fetch(`${API_BASE}/api/finance/receipts/${encodeURIComponent(file)}`, { credentials: "include" });
@@ -237,3 +244,12 @@ document.querySelectorAll("dialog").forEach((d) => d.addEventListener("mousedown
   const r = d.getBoundingClientRect();
   if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close();
 }));
+
+$("detail").addEventListener("close", () => {
+  if ($("detail").open) return; // reopened for another claim
+  document.body.classList.remove("split");
+  document.querySelectorAll("tr.sel").forEach((row) => row.classList.remove("sel"));
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("reject").open && $("detail").open) $("detail").close();
+});
