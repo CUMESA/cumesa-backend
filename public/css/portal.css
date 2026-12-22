@@ -11,3 +11,6 @@
 .account{background:var(--navy);color:#fff;border-radius:16px;padding:20px;display:grid;gap:4px;margin:18px 0 22px;justify-items:start}
 .account .muted{color:#b9c6e4}.account strong{font-size:28px;letter-spacing:.08em}
 .account button{background:#ffffff1c;border:0;color:#fff;margin-top:8px}.account button:hover:not(:disabled){background:#ffffff30}
+.paid-link{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:-12px 0 32px;padding:18px 22px;background:var(--tint);border-radius:16px;color:var(--text);text-decoration:none}
+.paid-link strong{display:block;font-size:16px}.paid-link b{color:var(--blue);font-size:22px}
+.side a.nav{text-decoration:none}

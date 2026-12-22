@@ -2,6 +2,8 @@ const API_BASE =
   location.port === "4000" || location.protocol === "https:"
     ? ""
     : `${location.protocol}//${location.hostname}:4000`;
+// Paste the payment checker's address between the quotes. The links stay hidden until you do.
+const WHO_PAID_URL = "https://script.google.com/a/macros/cu.edu.ng/s/AKfycbwWEOV0T6ILyvDewwRAbDBUVZyv2jz1BbKCyXGUH6AUY8BHMSZcvQsMT0xQWPpAwZoM/exec";
 const $ = (id) => document.getElementById(id);
 let student = null, dues = [], claims = [], toastTimer;
 
@@ -127,11 +129,11 @@ $("loginForm").addEventListener("submit", async (e) => {
   if (!reg_no) return ($("loginError").textContent = "Enter your registration number.");
   $("loginBtn").disabled = true;
   try {
-    const data = await api("/api/auth/login", {
+    const data = await withLoader("Signing you in…", api("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ reg_no, matric_no: $("matricNo").value.trim() || null }),
-    });
+    }));
     if (!data.student) throw new Error("Unable to sign in. Check your details.");
     student = data.student;
     go("dues");
@@ -190,6 +192,12 @@ $("bell").onclick = () => go("history");
 $("more").onclick = () => $("moreSheet").showModal();
 $("cancel").onclick = () => $("claim").close();
 
+if (WHO_PAID_URL) {
+  document.querySelectorAll("[data-paid]").forEach((a) => {
+    a.href = WHO_PAID_URL;
+    a.hidden = false;
+  });
+}
 go("dues");
 setTheme(window.theme || "system");
-api("/api/auth/me").then((me) => { student = me.student; return student ? load() : show(false); }).catch(() => show(false));
+withLoader("Checking your session…", api("/api/auth/me")).then((me) => { student = me.student; return student ? load() : show(false); }).catch(() => show(false));

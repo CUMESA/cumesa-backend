@@ -193,7 +193,7 @@ $("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("loginError").textContent = "";
   try {
-    const data = await api("/api/finance/auth/login", { method: "POST", body: JSON.stringify({ username: $("username").value.trim(), passcode: $("passcode").value }) });
+    const data = await withLoader("Opening the books…", api("/api/finance/auth/login", { method: "POST", body: JSON.stringify({ username: $("username").value.trim(), passcode: $("passcode").value }) }));
     show(true, data.officer);
     load();
   } catch (err) {
@@ -230,7 +230,7 @@ $("csv").onchange = () => { $("apply").disabled = true; $("summary").textContent
 
 go("claims");
 setTheme(window.theme || "system");
-api("/api/finance/auth/me").then((me) => { show(true, me.officer); load(); }).catch(() => show(false));
+withLoader("Checking your session…", api("/api/finance/auth/me")).then((me) => { show(true, me.officer); load(); }).catch(() => show(false));
 
 // Clicking outside a panel closes it
 document.querySelectorAll("dialog").forEach((d) => d.addEventListener("mousedown", (e) => {
