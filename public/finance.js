@@ -66,7 +66,7 @@ function render() {
   page = Math.min(page, pages - 1);
   $("rows").innerHTML = list.slice(page * PER_PAGE, (page + 1) * PER_PAGE).map((c) => `
     <tr data-id="${esc(c.id)}" tabindex="0">
-      <td><strong>${esc(c.student_name)}</strong><br><span class="muted">${esc(c.matric_no)} · ${esc(c.current_level)}L</span></td>
+      <td><div class="person"><i class="av">${esc(String(c.student_name || "?").split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase())}</i><span><strong>${esc(c.student_name)}</strong><br><span class="muted">${esc(c.matric_no || c.reg_no)} · ${esc(c.current_level)}L</span></span></div></td>
       <td class="wide">${esc(due(c))}</td><td class="wide">${esc(c.payment_ref)}</td>
       <td>${naira(c.amount)}</td><td>${badge(c)}</td>
     </tr>`).join("") || `<tr><td colspan="5" class="empty">${q || level ? "No claims match your search." : "No claims here yet."}</td></tr>`;
@@ -80,7 +80,7 @@ function render() {
   const sum = (a) => a.reduce((t, c) => t + Number(c.amount || 0), 0);
   $("stats").innerHTML = [["Awaiting review", pending.length], ["Pending amount", naira(sum(pending))], ["Verified amount", naira(sum(verified))]]
     .map(([k, v]) => `<div><span class="muted">${k}</span><strong>${v}</strong></div>`).join("");
-  $("bell").textContent = `🔔 ${pending.length}`;
+  $("bell").dataset.n = pending.length;
 }
 
 async function load() {

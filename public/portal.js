@@ -8,7 +8,7 @@ let student = null, dues = [], claims = [], toastTimer;
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const naira = (n) => "₦" + Number(n || 0).toLocaleString("en-NG", { minimumFractionDigits: 2 });
 const levelOf = (d) => Number(d.level ?? student.current_level ?? 100);
-const titleOf = (d) => d.due_title || `${levelOf(d)} Level course dues`;
+const titleOf = (d) => `${levelOf(d)} Level course dues`;
 
 // Rejected stays "rejected" (it used to be shown as "not paid")
 function statusOf(raw) {
@@ -60,8 +60,11 @@ function renderDues() {
   $("balance").textContent = naira(sum(dues.filter((d) => statusOf(d.status)[0] !== "verified")));
   const review = sum(dues.filter((d) => statusOf(d.status)[0] === "pending"));
   $("review").textContent = review ? `Includes ${naira(review)} under review` : "";
+  const paid = dues.filter((d) => statusOf(d.status)[0] === "verified").length;
+  $("meter").style.width = `${dues.length ? (paid / dues.length) * 100 : 0}%`;
+  $("paidNote").textContent = `${paid} of ${dues.length} dues paid`;
   $("dueList").innerHTML = dues.map((d, i) => `
-    <div class="item">
+    <div class="item ${statusOf(d.status)[0]}">
       <strong>${esc(titleOf(d))}</strong><strong>${naira(d.amount)}</strong>
       ${badge(d.status)}
       <span>${["", "rejected"].includes(statusOf(d.status)[0]) ? `<button class="primary" data-due="${i}">Submit payment</button>` : ""}</span>
@@ -80,7 +83,7 @@ function renderClaims() {
       ${note ? `<span class="err">${esc(note)}</span>` : ""}
     </div>`;
   }).join("") || `<p class="empty">${q ? "No payments match your search." : "No payment claims submitted yet."}</p>`;
-  $("bell").textContent = `🔔 ${claims.filter((c) => statusOf(c.status)[0] === "rejected").length}`;
+  $("bell").dataset.n = claims.filter((c) => statusOf(c.status)[0] === "rejected").length;
 }
 
 async function load() {
@@ -173,6 +176,15 @@ document.addEventListener("click", async (e) => {
     show(false);
   }
 });
+$("copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText("0520030878");
+    $("copy").textContent = "Copied";
+  } catch {
+    $("copy").textContent = "Couldn’t copy. Select the number instead.";
+  }
+  setTimeout(() => ($("copy").textContent = "Copy account number"), 2000);
+};
 $("search").addEventListener("input", renderClaims);
 $("bell").onclick = () => go("history");
 $("more").onclick = () => $("moreSheet").showModal();

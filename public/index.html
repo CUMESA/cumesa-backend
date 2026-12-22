@@ -18,34 +18,36 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
 </head>
 <body>
 <section id="loginView" class="login" hidden>
-  <img src="cumesa-logo.png" alt="CUMESA">
-  <h1>Course Dues Portal</h1>
+  <div class="hero"><div class="plate"><img src="cumesa-logo.png" alt="CUMESA crest"></div><h2>Your dues, <em>clear and settled.</em></h2><p>See what you owe, send proof of payment and follow it until it is confirmed.</p></div>
+  <div class="enter">
+  <div><h1>Hello there</h1><p class="muted">Sign in to see your course dues.</p></div>
   <form id="loginForm" novalidate>
     <label>Registration number<input id="regNo" autocomplete="username" placeholder="REG-001"></label>
     <label>Matriculation number<input id="matricNo" placeholder="Optional for 100 Level"></label>
     <button id="loginBtn" class="primary">Sign in</button>
     <p id="loginError" class="err" role="alert"></p>
   </form>
+  </div>
 </section>
 
 <div id="app" hidden>
   <nav class="side">
-    <div class="brand"><img src="cumesa-logo.png" alt="">CUMESA Finance</div>
-    <button class="nav" data-page="dues">My dues</button>
-    <button class="nav" data-page="history">Payment history</button>
+    <div class="brand"><img src="cumesa-logo.png" alt=""><span>CUMESA Finance<small>Student portal</small></span></div>
+    <button class="nav" data-page="dues"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>My dues</button>
+    <button class="nav" data-page="history"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"/></svg>Payment history</button>
     <div class="seg theme"><button data-set="light">Light</button><button data-set="dark">Dark</button><button data-set="system">System</button></div>
-    <button class="nav" data-logout>Sign out</button>
+    <button class="nav" data-logout><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H5v16h4M15 8l4 4-4 4M19 12H9"/></svg>Sign out</button>
   </nav>
   <main>
     <header class="top">
       <h1 id="title"></h1>
       <input id="search" type="search" placeholder="Search reference or sender" aria-label="Search payments">
-      <button id="bell" aria-label="Rejected payments"></button>
+      <button id="bell" aria-label="Rejected payments"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/></svg></button>
       <div class="who"><b id="initial"></b><span id="name"></span></div>
     </header>
     <section id="dues" class="page narrow">
       <p id="meta" class="muted"></p>
-      <div class="balance"><span class="muted">Outstanding balance</span><strong id="balance"></strong><span id="review" class="muted"></span></div>
+      <div class="balance"><span class="muted">Outstanding balance</span><strong id="balance"></strong><span id="review" class="muted"></span><div class="meter"><i id="meter"></i></div><span id="paidNote" class="muted"></span></div>
       <p id="error" class="err" role="alert"></p>
       <div id="dueList"></div>
     </section>
@@ -54,9 +56,9 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
     </section>
   </main>
   <nav class="bottom">
-    <button class="nav" data-page="dues">Dues</button>
-    <button class="nav" data-page="history">History</button>
-    <button class="nav" id="more">More</button>
+    <button class="nav" data-page="dues"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Dues</button>
+    <button class="nav" data-page="history"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"/></svg>History</button>
+    <button class="nav" id="more"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>More</button>
   </nav>
 </div>
 
@@ -73,6 +75,7 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
     <span class="muted">Pay into Covenant Microfinance Bank</span>
     <strong>0520030878</strong>
     <span>CU MECHANICAL ENGINEERING STUDENT</span>
+    <button type="button" id="copy">Copy account number</button>
   </div>
   <form id="claimForm">
     <input id="dueId" name="due_id" type="hidden">
