@@ -1,0 +1,20 @@
+{
+  "name": "CUMESA Dues",
+  "short_name": "Dues",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#ffffff",
+  "theme_color": "#1f4fc4",
+  "icons": [
+    {
+      "src": "icon-student-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-student-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
