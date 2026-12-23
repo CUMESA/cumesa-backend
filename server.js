@@ -58,6 +58,7 @@ fs.mkdirSync(RECEIPTS_DIR, { recursive: true });
 const STUDENT_COOKIE = "cumesa_session";
 const FINANCE_COOKIE = "cumesa_finance_session";
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const IDLE_TTL_MS = 5 * 60 * 1000;
 
 const defaultLocalOrigins = [
   "http://127.0.0.1:5500",
@@ -159,7 +160,6 @@ function setSessionCookie(req, res, name, token) {
     sameSite: "lax",
     secure: IS_PROD && isHttpsRequest(req),
     path: "/",
-    maxAge: SESSION_TTL_MS,
   });
 }
 
@@ -179,6 +179,17 @@ function timingSafeEqualStr(a, b) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+function isIdleExpired(session) {
+  const lastSeen = Number(session?.lastSeen ?? 0);
+  return !lastSeen || Date.now() - lastSeen > IDLE_TTL_MS;
+}
+
+function refreshSession(req, res, cookieName, secret, session) {
+  const updated = { ...session, lastSeen: Date.now() };
+  setSessionCookie(req, res, cookieName, signToken(updated, secret));
+  return updated;
+}
+
 function requireStudentAuth(req, res, next) {
   if (!SESSION_SECRET) {
     return res.status(503).json({ error: "SESSION_SECRET is not configured." });
@@ -188,7 +199,17 @@ function requireStudentAuth(req, res, next) {
   if (!session || session.role !== "student" || !session.studentId) {
     return res.status(401).json({ error: "Student authentication required." });
   }
-  req.studentSession = session;
+  if (isIdleExpired(session)) {
+    clearSessionCookie(req, res, STUDENT_COOKIE);
+    return res.status(401).json({ error: "Session timed out due to inactivity." });
+  }
+  req.studentSession = refreshSession(
+    req,
+    res,
+    STUDENT_COOKIE,
+    SESSION_SECRET,
+    session
+  );
   return next();
 }
 
@@ -201,7 +222,17 @@ function requireFinanceAuth(req, res, next) {
   if (!session || session.role !== "finance" || !session.actor) {
     return res.status(401).json({ error: "Finance authentication required." });
   }
-  req.financeSession = session;
+  if (isIdleExpired(session)) {
+    clearSessionCookie(req, res, FINANCE_COOKIE);
+    return res.status(401).json({ error: "Finance session timed out due to inactivity." });
+  }
+  req.financeSession = refreshSession(
+    req,
+    res,
+    FINANCE_COOKIE,
+    FINANCE_SESSION_SECRET,
+    session
+  );
   return next();
 }
 
@@ -537,13 +568,15 @@ app.post("/api/auth/login", async (req, res) => {
       }
     }
 
+    const now = Date.now();
     const token = signToken(
       {
         role: "student",
         studentId: student.id,
         matricNo: student.matric_no || null,
         regNo: student.reg_no || null,
-        exp: Date.now() + SESSION_TTL_MS,
+        lastSeen: now,
+        exp: now + SESSION_TTL_MS,
       },
       SESSION_SECRET
     );
@@ -871,11 +904,13 @@ app.post("/api/finance/auth/login", (req, res) => {
     return res.status(401).json({ error: "Invalid finance credentials." });
   }
 
+  const now = Date.now();
   const token = signToken(
     {
       role: "finance",
       actor: FINANCE_USER,
-      exp: Date.now() + SESSION_TTL_MS,
+      lastSeen: now,
+      exp: now + SESSION_TTL_MS,
     },
     FINANCE_SESSION_SECRET
   );
