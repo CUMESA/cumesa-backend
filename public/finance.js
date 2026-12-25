@@ -50,9 +50,9 @@ function toast(message) {
 
 function go(name) {
   if ($("detail").open) $("detail").close();
-  ["claims", "recon"].forEach((p) => ($(p).hidden = p !== name));
+  ["claims", "recon", "help"].forEach((p) => ($(p).hidden = p !== name));
   $("search").hidden = name !== "claims";
-  $("title").textContent = name === "claims" ? "Payment claims" : "Reconciliation";
+  $("title").textContent = { claims: "Payment claims", recon: "Reconciliation", help: "Assistance requests" }[name];
   document.querySelectorAll("[data-page]").forEach((b) => b.classList.toggle("on", b.dataset.page === name));
 }
 
@@ -90,11 +90,44 @@ async function load() {
   try {
     claims = (await api("/api/finance/claims?status=all")).claims || [];
     render();
+    loadHelp();
   } catch (err) {
     $("error").textContent = err.message;
     if (!claims.length) $("rows").innerHTML = "";
   }
 }
+
+const reasons = { debited: "Says they were debited", unavailable: "Couldn’t complete a payment", arrangement: "Authorised arrangement", other: "Other" };
+async function loadHelp() {
+  $("helpError").textContent = "";
+  try {
+    const list = (await api("/api/finance/assistance")).requests;
+    $("helpList").innerHTML = list.map((r) => `
+      <div class="box">
+        <div><strong>${esc(r.full_name)}</strong> <span class="muted">${esc(r.matric_no || r.reg_no)} · ${esc(r.due_level)} Level dues</span></div>
+        <div><span class="badge ${r.status === "approved" || r.status === "used" ? "verified" : r.status === "declined" ? "rejected" : ""}">${esc(r.status)}</span> ${esc(reasons[r.reason])}</div>
+        <p>${esc(r.message)}</p>
+        ${r.officer ? `<p class="muted">${esc(r.officer)}: ${esc(r.officer_note || "no note")}</p>` : ""}
+        ${["pending", "approved"].includes(r.status) ? `<input data-note="${r.id}" placeholder="Note to student (needed to decline)">
+        <div class="row"><button class="danger" data-decide="decline" data-request="${r.id}">${r.status === "approved" ? "Withdraw approval" : "Decline"}</button>${r.status === "pending" ? `<button class="primary" data-decide="approve" data-request="${r.id}">Approve for 7 days</button>` : ""}</div>` : ""}
+      </div>`).join("") || `<p class="empty">No assistance requests.</p>`;
+    const waiting = list.filter((r) => r.status === "pending").length;
+    document.querySelectorAll('[data-page="help"]').forEach((b) => (b.lastChild.textContent = waiting ? `Requests (${waiting})` : "Requests"));
+  } catch (err) {
+    $("helpError").textContent = err.message;
+  }
+}
+$("helpList").addEventListener("click", async (e) => {
+  const button = e.target.closest("[data-decide]");
+  if (!button) return;
+  const id = button.dataset.request;
+  try {
+    await api(`/api/finance/assistance/${id}`, { method: "POST", body: JSON.stringify({ decision: button.dataset.decide, note: document.querySelector(`[data-note="${id}"]`).value }) });
+    loadHelp();
+  } catch (err) {
+    $("helpError").textContent = err.message;
+  }
+});
 
 async function openClaim(id) {
   const c = claims.find((x) => String(x.id) === id);

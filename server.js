@@ -7,6 +7,7 @@ import cors from "cors";
 import multer from "multer";
 import pg from "pg";
 import { registerPayments, audit, lockDue, dueEvidence } from "./payments.js";
+import { registerAssistance, restricted, findApproval, useApproval } from "./assistance.js";
 
 const { Pool } = pg;
 
@@ -94,6 +95,7 @@ app.use(
 registerPayments(app, { pool, requireStudentAuth, requireFinanceAuth, getStudentRecord, updateStudentDueStatus });
 
 app.use(express.json({ limit: "2mb" }));
+registerAssistance(app, { pool, requireStudentAuth, requireFinanceAuth, getStudentRecord });
 
 if (FRONTEND_DIR) {
   app.use(express.static(FRONTEND_DIR));
@@ -847,6 +849,12 @@ app.post(
         else if (proof === "paid" || ["paid", "verified"].includes(listed?.s)) refusal = "This due is already paid.";
         else if (proof === "pending") refusal = "You already have a claim under review for this due.";
         else if (online) refusal = "An online payment for this due is still unresolved.";
+        let approvalId = null;
+        if (!refusal && restricted()) {
+          approvalId = await findApproval(client, student.id, requestedLevel);
+          if (!approvalId) refusal = "Manual claims need Finance Team approval. Use “Having trouble paying?” first.";
+          else req.approvalId = approvalId;
+        }
         if (refusal) {
           await client.query("ROLLBACK");
           return res.status(409).json({ error: refusal });
@@ -915,6 +923,7 @@ app.post(
       if (toDatabase)
         await client.query("INSERT INTO receipt_files (key, mime, data) VALUES ($1, $2, $3)", [receiptKey, req.file.mimetype, fs.readFileSync(req.file.path)]);
 
+      if (req.approvalId) await useApproval(client, req.approvalId, req.studentSession.studentId);
       await client.query("COMMIT");
       req.receiptStored = Boolean(toDatabase);
       return res.status(201).json({ claim: claimRes.rows[0] });

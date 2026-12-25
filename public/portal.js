@@ -5,7 +5,7 @@ const API_BASE =
 // Paste the payment checker's address between the quotes. The links stay hidden until you do.
 const WHO_PAID_URL = "https://script.google.com/a/macros/cu.edu.ng/s/AKfycbwWEOV0T6ILyvDewwRAbDBUVZyv2jz1BbKCyXGUH6AUY8BHMSZcvQsMT0xQWPpAwZoM/exec";
 const $ = (id) => document.getElementById(id);
-let student = null, dues = [], claims = [], toastTimer;
+let student = null, dues = [], claims = [], help = { restricted: false, account: null, requests: [] }, toastTimer, helpDue;
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const naira = (n) => "₦" + Number(n || 0).toLocaleString("en-NG", { minimumFractionDigits: 2 });
@@ -57,6 +57,17 @@ function renderHeader() {
   $("meta").textContent = [student.program, `${student.current_level || 100} Level`, `Reg ${student.reg_no || "-"}`, `Matric ${matric}`].filter(Boolean).join(" · ");
 }
 
+// What a student can do about an unpaid due
+function actions(d, i) {
+  const request = help.requests.find((r) => r.due_level === levelOf(d));
+  const claim = `<button class="primary" data-due="${i}">Submit payment</button>`;
+  const ask = `<button data-help="${i}">Having trouble paying?</button>`;
+  if (request?.usable) return `<small class="muted">Approved until ${new Date(request.expires_at).toLocaleDateString("en-NG")}</small><br>${claim}`;
+  if (request?.status === "pending") return `<small class="muted">Assistance requested. Please don’t pay again.</small>${help.restricted ? "" : "<br>" + claim}`;
+  const note = request?.status === "declined" ? `<small class="err">${esc(request.officer_note)}</small><br>` : "";
+  return note + (help.restricted ? ask : `${ask} ${claim}`);
+}
+
 function renderDues() {
   const sum = (list) => list.reduce((t, d) => t + Number(d.amount || 0), 0);
   $("balance").textContent = naira(sum(dues.filter((d) => statusOf(d.status)[0] !== "verified")));
@@ -69,7 +80,7 @@ function renderDues() {
     <div class="item ${statusOf(d.status)[0]}">
       <strong>${esc(titleOf(d))}</strong><strong>${naira(d.amount)}</strong>
       ${badge(d.status)}
-      <span>${["", "rejected"].includes(statusOf(d.status)[0]) ? `<button class="primary" data-due="${i}">Submit payment</button>` : ""}</span>
+      <span>${["", "rejected"].includes(statusOf(d.status)[0]) ? actions(d, i) : ""}</span>
     </div>`).join("") || `<p class="empty">No dues recorded for you yet.</p>`;
 }
 
@@ -95,7 +106,8 @@ async function load() {
   $("balance").textContent = "…";
   $("dueList").innerHTML = `<p class="empty">Loading your dues…</p>`;
   try {
-    const [d, c] = await Promise.all([api("/api/dues"), api("/api/claims")]);
+    const [d, c, h] = await Promise.all([api("/api/dues"), api("/api/claims"), api("/api/assistance").catch(() => help)]);
+    help = h;
     if (d.program) student.program = d.program;
     dues = (d.dues || []).filter((x) => levelOf(x) <= Number(student.current_level || 100)).sort((a, b) => levelOf(a) - levelOf(b));
     claims = c.claims || [];
@@ -119,6 +131,9 @@ function openClaim(due) {
   $("amount").value = Number(due.amount) > 0 ? Number(due.amount).toFixed(2) : "";
   $("paymentDate").value = new Date().toISOString().slice(0, 10);
   $("accountName").value = student.full_name || "";
+  $("accountNumber").textContent = help.account?.number || "";
+  $("accountBank").textContent = `Pay into ${help.account?.bank || ""}`;
+  $("accountName2").textContent = help.account?.name || "";
   $("claim").showModal();
 }
 
@@ -199,6 +214,13 @@ document.addEventListener("click", async (e) => {
   if (t.dataset.set) setTheme(t.dataset.set);
   if (t.dataset.page) go(t.dataset.page);
   if (t.dataset.due) openClaim(dues[t.dataset.due]);
+  if (t.dataset.help) {
+    helpDue = dues[t.dataset.help];
+    $("helpForm").reset();
+    $("helpError").textContent = "";
+    $("helpMeta").textContent = titleOf(helpDue);
+    $("helpDialog").showModal();
+  }
   if ("logout" in t.dataset && confirm("Are you sure you want to sign out?")) {
     await api("/api/auth/logout", { method: "POST" }).catch(() => {});
     $("loginForm").reset();
@@ -207,13 +229,28 @@ document.addEventListener("click", async (e) => {
 });
 $("copy").onclick = async () => {
   try {
-    await navigator.clipboard.writeText("0520030878");
+    await navigator.clipboard.writeText(help.account.number);
     $("copy").textContent = "Copied";
   } catch {
     $("copy").textContent = "Couldn’t copy. Select the number instead.";
   }
   setTimeout(() => ($("copy").textContent = "Copy account number"), 2000);
 };
+$("helpCancel").onclick = () => $("helpDialog").close();
+$("helpForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await api("/api/assistance", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ due_id: `level-${levelOf(helpDue)}`, reason: $("helpReason").value, message: $("helpMessage").value }),
+    });
+    $("helpDialog").close();
+    load();
+  } catch (err) {
+    $("helpError").textContent = err.message;
+  }
+});
 $("search").addEventListener("input", renderClaims);
 $("bell").onclick = () => go("history");
 $("more").onclick = () => $("moreSheet").showModal();

@@ -78,9 +78,9 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
   <h2>Submit payment</h2>
   <p id="claimMeta" class="muted"></p>
   <div class="box account">
-    <span class="muted">Pay into Covenant Microfinance Bank</span>
-    <strong>0520030878</strong>
-    <span>CU MECHANICAL ENGINEERING STUDENT</span>
+    <span class="muted" id="accountBank"></span>
+    <strong id="accountNumber"></strong>
+    <span id="accountName2"></span>
     <button type="button" id="copy">Copy account number</button>
   </div>
   <form id="claimForm">
@@ -92,6 +92,17 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
     <label>Receipt (optional, JPG, PNG, WebP or PDF, photos are resized; PDF up to 2 MB)<input id="receipt" name="receipt" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
     <p id="claimError" class="err" role="alert"></p>
     <div class="row"><button type="button" id="cancel">Cancel</button><button id="submit" class="primary">Submit claim</button></div>
+  </form>
+</dialog>
+<dialog id="helpDialog">
+  <h2>Having trouble paying?</h2>
+  <p id="helpMeta" class="muted"></p>
+  <p style="margin:12px 0 18px">Tell the Finance Team what happened. If money has left your account, please don’t pay again while they check.</p>
+  <form id="helpForm">
+    <label>What’s the problem?<select id="helpReason" required><option value="">Choose one</option><option value="debited">I was debited but the due isn’t marked paid</option><option value="unavailable">I couldn’t complete a payment</option><option value="arrangement">Finance authorised another arrangement</option><option value="other">Something else</option></select></label>
+    <label>Explain briefly<textarea id="helpMessage" rows="4" minlength="10" maxlength="1000" required></textarea></label>
+    <p id="helpError" class="err" role="alert"></p>
+    <div class="row"><button type="button" id="helpCancel">Cancel</button><button class="primary">Send request</button></div>
   </form>
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>
