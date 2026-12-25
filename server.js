@@ -7,6 +7,7 @@ import cors from "cors";
 import multer from "multer";
 import pg from "pg";
 import { registerPayments, audit, lockDue, dueEvidence } from "./payments.js";
+import { limitAttempts, financeLogin, saveFinanceLogin } from "./security.js";
 import { registerAssistance, restricted, findApproval, useApproval } from "./assistance.js";
 
 const { Pool } = pg;
@@ -95,6 +96,7 @@ app.use(
 registerPayments(app, { pool, requireStudentAuth, requireFinanceAuth, getStudentRecord, updateStudentDueStatus });
 
 app.use(express.json({ limit: "2mb" }));
+app.use(["/api/auth/login", "/api/finance/auth/login"], limitAttempts);
 registerAssistance(app, { pool, requireStudentAuth, requireFinanceAuth, getStudentRecord });
 
 if (FRONTEND_DIR) {
@@ -199,7 +201,7 @@ function requireStudentAuth(req, res, next) {
   return next();
 }
 
-function requireFinanceAuth(req, res, next) {
+async function requireFinanceAuth(req, res, next) {
   if (!FINANCE_SESSION_SECRET) {
     return res.status(503).json({ error: "FINANCE_SESSION_SECRET is not configured." });
   }
@@ -207,6 +209,13 @@ function requireFinanceAuth(req, res, next) {
   const session = verifyToken(cookies[FINANCE_COOKIE], FINANCE_SESSION_SECRET);
   if (!session || session.role !== "finance" || !session.actor) {
     return res.status(401).json({ error: "Finance authentication required." });
+  }
+  try {
+    if (session.v !== (await financeLogin(pool, FINANCE_USER, FINANCE_PASSCODE)).stamp)
+      return res.status(401).json({ error: "Please sign in again." });
+  } catch (err) {
+    console.error("Finance session check failed:", err.message);
+    return res.status(500).json({ error: "Couldn’t check your session. Try again." });
   }
   req.financeSession = session;
   return next();
@@ -938,31 +947,42 @@ app.post(
   }
 );
 
-app.post("/api/finance/auth/login", (req, res) => {
-  if (!FINANCE_PASSCODE || !FINANCE_SESSION_SECRET) {
-    return res.status(503).json({ error: "Finance credentials are not configured." });
-  }
-
-  const username = String(req.body?.username || "").trim();
-  const passcode = String(req.body?.passcode || "");
-
-  if (
-    !timingSafeEqualStr(username, FINANCE_USER) ||
-    !timingSafeEqualStr(passcode, FINANCE_PASSCODE)
-  ) {
-    return res.status(401).json({ error: "Invalid finance credentials." });
-  }
-
-  const token = signToken(
-    {
-      role: "finance",
-      actor: FINANCE_USER,
-      exp: Date.now() + SESSION_TTL_MS,
-    },
-    FINANCE_SESSION_SECRET
-  );
+function startFinanceSession(req, res, login) {
+  const token = signToken({ role: "finance", actor: login.username, v: login.stamp, exp: Date.now() + SESSION_TTL_MS }, FINANCE_SESSION_SECRET);
   setSessionCookie(req, res, FINANCE_COOKIE, token);
-  return res.json({ officer: { username: FINANCE_USER } });
+  res.json({ officer: { username: login.username } });
+}
+
+app.post("/api/finance/auth/login", async (req, res) => {
+  try {
+    const login = await financeLogin(pool, FINANCE_USER, FINANCE_PASSCODE);
+    if (!login.configured || !FINANCE_SESSION_SECRET) return res.status(503).json({ error: "Finance credentials are not configured." });
+    if (!login.matches(String(req.body?.username || "").trim(), String(req.body?.passcode || "")))
+      return res.status(401).json({ error: "Invalid finance credentials." });
+    startFinanceSession(req, res, login);
+  } catch (err) {
+    console.error("Finance login error:", err.message);
+    res.status(500).json({ error: "Couldn’t sign in. Try again." });
+  }
+});
+
+app.post("/api/finance/auth/credentials", requireFinanceAuth, limitAttempts, async (req, res) => {
+  const username = String(req.body?.newUsername || "").trim();
+  const passcode = String(req.body?.newPasscode || "");
+  if (username.length < 3 || username.length > 60 || passcode.length < 10)
+    return res.status(400).json({ error: "Use a username of 3 to 60 characters and a passcode of at least 10." });
+  try {
+    const login = await financeLogin(pool, FINANCE_USER, FINANCE_PASSCODE);
+    if (!login.matches(login.username, String(req.body?.currentPasscode || "")))
+      return res.status(403).json({ error: "Your current passcode is wrong." });
+    if (!login.exists) return res.status(503).json({ error: "Run the database migration first." });
+    await saveFinanceLogin(pool, login.id, username, passcode);
+    await audit(pool, "finance", req.financeSession.actor, "login_changed", username);
+    startFinanceSession(req, res, await financeLogin(pool, FINANCE_USER, FINANCE_PASSCODE));
+  } catch (err) {
+    console.error("Change login error:", err.message);
+    res.status(err.code === "23505" ? 409 : 500).json({ error: err.code === "23505" ? "That username is taken." : "Couldn’t change the login." });
+  }
 });
 
 app.post("/api/finance/auth/logout", (req, res) => {

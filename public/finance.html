@@ -40,6 +40,7 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
     <button class="nav" data-page="recon"><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,181.66l-32,32a8,8,0,0,1-11.32-11.32L188.69,184H48a8,8,0,0,1,0-16H188.69l-18.35-18.34a8,8,0,0,1,11.32-11.32l32,32A8,8,0,0,1,213.66,181.66Zm-139.32-64a8,8,0,0,0,11.32-11.32L67.31,88H208a8,8,0,0,0,0-16H67.31L85.66,53.66A8,8,0,0,0,74.34,42.34l-32,32a8,8,0,0,0,0,11.32Z"/></svg>Reconciliation</button>
     <button class="nav" data-page="help"><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm39.1,131.79a47.84,47.84,0,0,0,0-55.58l28.5-28.49a87.83,87.83,0,0,1,0,112.56ZM96,128a32,32,0,1,1,32,32A32,32,0,0,1,96,128Zm88.28-67.6L155.79,88.9a47.84,47.84,0,0,0-55.58,0L71.72,60.4a87.83,87.83,0,0,1,112.56,0ZM60.4,71.72l28.5,28.49a47.84,47.84,0,0,0,0,55.58L60.4,184.28a87.83,87.83,0,0,1,0-112.56ZM71.72,195.6l28.49-28.5a47.84,47.84,0,0,0,55.58,0l28.49,28.5a87.83,87.83,0,0,1-112.56,0Z"/></svg>Requests</button>
     <div class="seg theme"><button data-set="light">Light</button><button data-set="dark">Dark</button><button data-set="system">System</button></div>
+    <button class="nav" data-change>Change login</button>
     <button class="nav" data-logout><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="M120,216a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V40a8,8,0,0,1,8-8h64a8,8,0,0,1,0,16H56V208h56A8,8,0,0,1,120,216Zm109.66-93.66-40-40a8,8,0,0,0-11.32,11.32L204.69,120H112a8,8,0,0,0,0,16h92.69l-26.35,26.34a8,8,0,0,0,11.32,11.32l40-40A8,8,0,0,0,229.66,122.34Z"/></svg>Sign out</button>
   </nav>
   <main>
@@ -84,6 +85,7 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
 <dialog id="moreSheet">
   <h2>More</h2>
   <div class="seg" style="margin-top:16px"><button data-set="light">Light</button><button data-set="dark">Dark</button><button data-set="system">System</button></div>
+  <p style="margin-top:16px"><button type="button" data-change>Change login</button></p>
   <form method="dialog" class="row"><button type="button" class="danger" data-logout>Sign out</button><button>Close</button></form>
 </dialog>
 <dialog id="reject">
@@ -91,6 +93,18 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
     <label>Reason (shown to the student)<textarea id="reason" rows="3" required></textarea></label>
     <p id="rejectError" class="err"></p>
     <div class="row"><button type="button" id="cancel">Cancel</button><button class="danger">Reject claim</button></div>
+  </form>
+</dialog>
+<dialog id="loginChange">
+  <h2>Change login</h2>
+  <p class="muted" style="margin:8px 0 18px">Anyone else signed in will be signed out.</p>
+  <form id="loginChangeForm">
+    <label>Current passcode<input id="currentPasscode" type="password" autocomplete="current-password" required></label>
+    <label>New username<input id="newUsername" autocomplete="username" minlength="3" maxlength="60" required></label>
+    <label>New passcode (10 characters or more)<input id="newPasscode" type="password" autocomplete="new-password" minlength="10" required></label>
+    <label>Repeat new passcode<input id="repeatPasscode" type="password" autocomplete="new-password" required></label>
+    <p id="loginChangeError" class="err" role="alert"></p>
+    <div class="row"><button type="button" id="loginChangeCancel">Cancel</button><button class="primary">Save</button></div>
   </form>
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>

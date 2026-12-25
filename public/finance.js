@@ -232,6 +232,30 @@ async function reconcile(apply) {
   }
 }
 
+document.querySelectorAll("[data-change]").forEach((button) => (button.onclick = () => {
+  $("moreSheet").close();
+  $("loginChangeForm").reset();
+  $("loginChangeError").textContent = "";
+  $("newUsername").value = $("officer").textContent;
+  $("loginChange").showModal();
+}));
+$("loginChangeCancel").onclick = () => $("loginChange").close();
+$("loginChangeForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if ($("newPasscode").value !== $("repeatPasscode").value) return ($("loginChangeError").textContent = "The new passcodes don’t match.");
+  try {
+    const data = await api("/api/finance/auth/credentials", {
+      method: "POST",
+      body: JSON.stringify({ currentPasscode: $("currentPasscode").value, newUsername: $("newUsername").value.trim(), newPasscode: $("newPasscode").value }),
+    });
+    $("loginChange").close();
+    show(true, data.officer);
+    toast("Login changed.");
+  } catch (err) {
+    $("loginChangeError").textContent = err.message;
+  }
+});
+
 $("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("loginError").textContent = "";
