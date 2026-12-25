@@ -145,13 +145,40 @@ $("loginForm").addEventListener("submit", async (e) => {
   }
 });
 
+// Shrinks large photos in the browser to save storage and data
+async function shrink(file) {
+  if (!file.type.startsWith("image/") || file.size < 300 * 1024) return file;
+  try {
+    const image = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(image.width * scale);
+    canvas.height = Math.round(image.height * scale);
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.75));
+    return blob && blob.size < file.size ? new File([blob], "receipt.jpg", { type: "image/jpeg" }) : file;
+  } catch {
+    return file;
+  }
+}
+
 $("claimForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("claimError").textContent = "";
   $("submit").disabled = true;
   $("submit").textContent = "Submitting…";
   try {
-    await api("/api/claims", { method: "POST", body: new FormData($("claimForm")) });
+    const form = new FormData($("claimForm"));
+    const picked = $("receipt").files[0];
+    if (picked) {
+      const file = await shrink(picked);
+      if (file.size > 2 * 1024 * 1024) throw new Error("That file is too large. The limit is 2 MB.");
+      form.set("receipt", file, file.name);
+    }
+    await api("/api/claims", { method: "POST", body: form });
     $("claim").close();
     $("toast").textContent = "Claim submitted for review.";
     $("toast").hidden = false;

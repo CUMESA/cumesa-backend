@@ -1,7 +1,9 @@
 -- Additive only: creates new tables, never alters or deletes existing records.
-CREATE TABLE IF NOT EXISTS audit_log (
-  id BIGSERIAL PRIMARY KEY, actor_type TEXT NOT NULL, actor TEXT NOT NULL,
-  action TEXT NOT NULL, entity_id TEXT, details JSONB, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+-- Matches the existing table; only creates it on a database that lacks it
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id BIGSERIAL PRIMARY KEY, actor_type TEXT NOT NULL CHECK (actor_type IN ('student','finance','system')), actor_id TEXT NOT NULL,
+  action TEXT NOT NULL, target_type TEXT NOT NULL, target_id TEXT NOT NULL, metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE TABLE IF NOT EXISTS payments (
   id BIGSERIAL PRIMARY KEY, reference TEXT UNIQUE NOT NULL, student_id TEXT NOT NULL, due_level INT NOT NULL,

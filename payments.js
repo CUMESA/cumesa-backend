@@ -4,9 +4,9 @@ import express from "express";
 const has = async (db, t) => (await db.query("SELECT to_regclass($1) IS NOT NULL AS x", [`public.${t}`])).rows[0].x;
 
 export async function audit(db, actorType, actor, action, entityId, details = {}) {
-  if (await has(db, "audit_log"))
-    await db.query("INSERT INTO audit_log (actor_type, actor, action, entity_id, details) VALUES ($1,$2,$3,$4,$5)",
-      [actorType, String(actor), action, String(entityId), details]);
+  if (await has(db, "audit_logs"))
+    await db.query("INSERT INTO audit_logs (actor_type, actor_id, action, target_type, target_id, metadata) VALUES ($1,$2,$3,$4,$5,$6)",
+      [actorType, String(actor), action, action.startsWith("payment_") ? "payment" : "payment_claim", String(entityId), details]);
 }
 
 // Serialises every write for one student's due until the transaction ends

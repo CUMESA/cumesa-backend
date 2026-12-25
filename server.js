@@ -378,7 +378,7 @@ const receiptUpload = multer({
       cb(null, `${Date.now()}-${crypto.randomBytes(6).toString("hex")}${safeExt}`);
     },
   }),
-  limits: { fileSize: 5 * 1024 * 1024 },
+  limits: { fileSize: 2 * 1024 * 1024 },
   fileFilter(_req, file, cb) {
     const allowed = new Set([
       "application/pdf",
@@ -390,6 +390,14 @@ const receiptUpload = multer({
     return cb(new Error("Only PDF, PNG, JPG, or WEBP receipts are allowed."));
   },
 });
+
+// Removes the temporary upload once it is in the database, or when the claim is refused
+function discardTempReceipt(req, res, next) {
+  res.on("finish", () => {
+    if (req.file && (req.receiptStored || res.statusCode >= 400)) fs.unlink(req.file.path, () => {});
+  });
+  next();
+}
 
 const csvUpload = multer({
   storage: multer.memoryStorage(),
@@ -766,9 +774,11 @@ app.post(
   (req, res, next) => {
     receiptUpload.single("receipt")(req, res, (err) => {
       if (!err) return next();
+      if (err.code === "LIMIT_FILE_SIZE") return res.status(413).json({ error: "That file is too large. The limit is 2 MB." });
       return res.status(400).json({ error: err.message || "Invalid receipt upload." });
     });
   },
+  discardTempReceipt,
   async (req, res) => {
     const dueId = String(req.body?.due_id || "").trim();
     const paymentRef = String(req.body?.payment_ref || "").trim();
@@ -901,7 +911,12 @@ app.post(
       );
       await audit(client, "student", req.studentSession.studentId, "claim_submitted", claimRes.rows[0].id, { due: persistedDueId, amountKobo });
 
+      const toDatabase = req.file && (await relationExists(client, "receipt_files"));
+      if (toDatabase)
+        await client.query("INSERT INTO receipt_files (key, mime, data) VALUES ($1, $2, $3)", [receiptKey, req.file.mimetype, fs.readFileSync(req.file.path)]);
+
       await client.query("COMMIT");
+      req.receiptStored = Boolean(toDatabase);
       return res.status(201).json({ claim: claimRes.rows[0] });
     } catch (err) {
       await client.query("ROLLBACK").catch(() => {});
@@ -1036,13 +1051,24 @@ app.get("/api/finance/claims", requireFinanceAuth, async (req, res) => {
   }
 });
 
-app.get("/api/finance/receipts/:filename", requireFinanceAuth, (req, res) => {
+app.get("/api/finance/receipts/:filename", requireFinanceAuth, async (req, res) => {
   const raw = String(req.params.filename || "");
   const safeName = path.basename(raw);
   if (safeName !== raw || !safeName) {
     return res.status(400).json({ error: "Invalid receipt filename." });
   }
 
+  try {
+    if (await relationExists(pool, "receipt_files")) {
+      const file = (await pool.query("SELECT mime, data FROM receipt_files WHERE key = $1", [safeName])).rows[0];
+      if (file) return res.set("X-Content-Type-Options", "nosniff").type(file.mime).send(file.data);
+    }
+  } catch (err) {
+    console.error("Receipt read error:", err.message);
+    return res.status(500).json({ error: "Couldn’t load the receipt." });
+  }
+
+  // Receipts uploaded before database storage are still on disk
   const fullPath = path.resolve(RECEIPTS_DIR, safeName);
   if (!fullPath.startsWith(RECEIPTS_DIR + path.sep)) {
     return res.status(403).json({ error: "Access denied." });
@@ -1324,8 +1350,8 @@ app.post("/api/finance/claims/:id/reverse", requireFinanceAuth, async (req, res)
     if (!claim) return await refuse(404, "Claim not found.");
     if (String(claim.status).toLowerCase() !== "verified") return await refuse(409, "Only an approved claim can be reversed.");
     // Older approvals may rest on records this app never saw, so they are left alone
-    const logged = (await relationExists(client, "audit_log")) &&
-      (await client.query("SELECT 1 FROM audit_log WHERE entity_id = $1 AND action IN ('claim_approved', 'claim_approved_csv')", [claimId])).rowCount;
+    const logged = (await relationExists(client, "audit_logs")) &&
+      (await client.query("SELECT 1 FROM audit_logs WHERE target_type = 'payment_claim' AND target_id = $1 AND action IN ('claim_approved', 'claim_approved_csv')", [claimId])).rowCount;
     if (!logged) return await refuse(409, "This approval isn’t in the audit log, so it can’t be reversed here.");
 
     let level = parseDueLevelFromId(claim.due_id);
@@ -1368,6 +1394,7 @@ app.use((req, res) => {
 
 app.use((err, _req, res, _next) => {
   console.error("Unhandled Express error:", err);
+  if (err?.code === "LIMIT_FILE_SIZE") return res.status(413).json({ error: "That file is too large. The limit is 2 MB." });
   if (err?.message === "Origin not allowed by CORS") {
     return res.status(403).json({ error: err.message });
   }
