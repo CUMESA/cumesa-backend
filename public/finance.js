@@ -1,7 +1,7 @@
 const API_BASE = location.protocol === "file:" ? "http://localhost:4000" : location.origin;
 const $ = (id) => document.getElementById(id);
 const PER_PAGE = 10;
-let claims = [], status = "pending", page = 0, openId = null, blobUrl = null, toastTimer;
+let claims = [], status = "pending", page = 0, openId = null, blobUrl = null, toastTimer, rejectAction = "reject";
 
 // Never leave credentials in the address bar
 (() => {
@@ -108,7 +108,8 @@ async function openClaim(id) {
     <dl>${rows.filter((r) => r[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
     <div id="receipt" class="muted">${file ? "Loading receipt…" : "No receipt attached."}</div>
     <p id="actionError" class="err"></p>
-    ${state(c) === "pending" ? `<div class="row"><button class="danger" data-act="reject">Reject</button><button class="primary" data-act="approve">Approve</button></div>` : ""}`;
+    ${state(c) === "pending" ? `<div class="row"><button class="danger" data-act="reject">Reject</button><button class="primary" data-act="approve">Approve</button></div>` : ""}
+    ${state(c) === "verified" ? `<div class="row"><button class="danger" data-act="reverse">Reverse approval</button></div>` : ""}`;
   // Wide screens keep the register usable beside the claim
   const wide = matchMedia("(min-width:1100px)").matches;
   if ($("detail").open) $("detail").close();
@@ -134,7 +135,9 @@ async function openClaim(id) {
 $("detail").addEventListener("click", async (e) => {
   const button = e.target.closest("[data-act]");
   if (!button) return;
-  if (button.dataset.act === "reject") {
+  if (["reject", "reverse"].includes(button.dataset.act)) {
+    rejectAction = button.dataset.act;
+    $("rejectForm").querySelector(".danger").textContent = rejectAction === "reverse" ? "Reverse approval" : "Reject claim";
     $("reason").value = $("rejectError").textContent = "";
     return $("reject").showModal();
   }
@@ -161,10 +164,10 @@ $("rejectForm").addEventListener("submit", async (e) => {
   const reason = $("reason").value.trim();
   if (!reason) return ($("rejectError").textContent = "Enter a reason.");
   try {
-    await api(`/api/finance/claims/${encodeURIComponent(openId)}/reject`, { method: "POST", body: JSON.stringify({ reason }) });
+    await api(`/api/finance/claims/${encodeURIComponent(openId)}/${rejectAction}`, { method: "POST", body: JSON.stringify({ reason }) });
     $("reject").close();
     $("detail").close();
-    toast("Claim rejected. Due returned to unpaid.");
+    toast(rejectAction === "reverse" ? "Approval reversed." : "Claim rejected. Due returned to unpaid.");
     load();
   } catch (err) {
     $("rejectError").textContent = err.message;

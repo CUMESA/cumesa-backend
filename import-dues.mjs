@@ -205,6 +205,7 @@ async function main() {
             VALUES ($1, $2, $3, NOW())
             ON CONFLICT (reg_no, due_level)
             DO UPDATE SET status = EXCLUDED.status, updated_at = NOW()
+            WHERE LOWER(student_level_dues.status) NOT IN ('paid', 'verified')
             `,
             [regNo, level, status]
           );
