@@ -9,7 +9,7 @@ import pg from "pg";
 import { registerPayments, audit, lockDue, dueEvidence } from "./payments.js";
 import { limitAttempts, financeLogin, saveFinanceLogin } from "./security.js";
 import { registerAccounts, passwordStamp } from "./accounts.js";
-import { registerMail } from "./mail.js";
+import { registerMail, financeAddress } from "./mail.js";
 import { registerAssistance, restricted, findApproval, useApproval } from "./assistance.js";
 
 const { Pool } = pg;
@@ -990,18 +990,32 @@ app.post("/api/finance/auth/login", async (req, res) => {
   }
 });
 
+app.get("/api/finance/auth/email", requireFinanceAuth, async (_req, res) => {
+  try {
+    res.json({ email: await financeAddress(pool, await financeLogin(pool, FINANCE_USER, FINANCE_PASSCODE)) });
+  } catch (err) {
+    console.error("Read finance email error:", err.message);
+    res.status(500).json({ error: "Couldn’t load the email." });
+  }
+});
+
 app.post("/api/finance/auth/credentials", requireFinanceAuth, limitAttempts, async (req, res) => {
   const username = String(req.body?.newUsername || "").trim();
   const passcode = String(req.body?.newPasscode || "");
-  if (username.length < 3 || username.length > 60 || passcode.length < 10)
-    return res.status(400).json({ error: "Use a username of 3 to 60 characters and a passcode of at least 10." });
+  const email = String(req.body?.newEmail || "").trim().toLowerCase();
+  if (username.length < 3 || username.length > 60 || (passcode && passcode.length < 10) || (email && !/^\S+@\S+\.\S+$/.test(email)))
+    return res.status(400).json({ error: "Check the username, email and passcode (10 characters or more)." });
   try {
     const login = await financeLogin(pool, FINANCE_USER, FINANCE_PASSCODE);
-    if (!login.matches(login.username, String(req.body?.currentPasscode || "")))
-      return res.status(403).json({ error: "Your current passcode is wrong." });
-    if (!login.exists) return res.status(503).json({ error: "Run the database migration first." });
-    await saveFinanceLogin(pool, login.id, username, passcode);
-    await audit(pool, "finance", req.financeSession.actor, "login_changed", username);
+    const current = String(req.body?.currentPasscode || "");
+    if (!login.matches(login.username, current)) return res.status(403).json({ error: "Your current passcode is wrong." });
+    if (!login.exists || !(await relationExists(pool, "app_settings"))) return res.status(503).json({ error: "Run the database migration first." });
+    const oldEmail = await financeAddress(pool, login);
+    if (username !== login.username || passcode) await saveFinanceLogin(pool, login.id, username, passcode || current);
+    if (email)
+      await pool.query("INSERT INTO app_settings (key, value) VALUES ('finance_email', $1) ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = NOW()", [email]);
+    const notify = [oldEmail, email, login.username, username].filter((x) => x.includes("@"));
+    await audit(pool, "finance", req.financeSession.actor, "login_changed", username, { notify });
     startFinanceSession(req, res, await financeLogin(pool, FINANCE_USER, FINANCE_PASSCODE));
   } catch (err) {
     console.error("Change login error:", err.message);

@@ -3,7 +3,12 @@ import { audit } from "./payments.js";
 import { limitAttempts, hash, financeLogin, saveFinanceLogin } from "./security.js";
 
 const ready = () => Boolean(process.env.MAIL_URL && process.env.MAIL_SECRET);
-const financeAddress = (login) => (login.username.includes("@") ? login.username : process.env.FINANCE_EMAIL || "");
+// The address saved in the portal wins, then FINANCE_EMAIL, then a username that is an email
+export async function financeAddress(pool, login) {
+  const exists = (await pool.query("SELECT to_regclass('public.app_settings') IS NOT NULL AS x")).rows[0].x;
+  const saved = exists && (await pool.query("SELECT value FROM app_settings WHERE key = 'finance_email'")).rows[0]?.value;
+  return saved || process.env.FINANCE_EMAIL || (login.username.includes("@") ? login.username : "");
+}
 
 export async function sendMail(to, subject, text) {
   if (!ready() || !to) return false;
@@ -55,16 +60,18 @@ async function compose(pool, row, finance) {
     const s = await student(row.target_id);
     out.push([s?.email, "Your CUMESA Finance password is set", `Hello ${s?.full_name},\n\nA password was created for your account. If this wasn't you, tell the Finance Team.`]);
   } else {
-    out.push([finance, "The finance login was changed", "The finance portal username or passcode was changed. If this wasn't you, act immediately."]);
+    // Old addresses are warned too, so a change can't be hidden by swapping the email
+    for (const to of new Set([finance, ...(row.metadata?.notify || [])].filter(Boolean)))
+      out.push([to, "The finance login was changed", "The finance username, passcode or email was changed. If this wasn't you, act immediately."]);
   }
   return out;
 }
 
 async function flush(pool, envUser, envPasscode) {
-  const due = await pool.query(`SELECT id, action, target_id FROM audit_logs a WHERE action = ANY($1) AND created_at > NOW() - INTERVAL '1 hour'
+  const due = await pool.query(`SELECT id, action, target_id, metadata FROM audit_logs a WHERE action = ANY($1) AND created_at > NOW() - INTERVAL '1 hour'
     AND NOT EXISTS (SELECT 1 FROM mail_log m WHERE m.audit_id = a.id) ORDER BY id LIMIT 100`, [[...Object.keys(CLAIM), ...HELP, ...OTHER]]);
   if (!due.rowCount) return;
-  const finance = financeAddress(await financeLogin(pool, envUser, envPasscode));
+  const finance = await financeAddress(pool, await financeLogin(pool, envUser, envPasscode));
   for (const row of due.rows) {
     // Marking first means two requests can never send the same email
     if (!(await pool.query("INSERT INTO mail_log (audit_id) VALUES ($1) ON CONFLICT DO NOTHING", [row.id])).rowCount) continue;
@@ -131,7 +138,7 @@ export function registerMail(app, { pool, requireStudentAuth, issueSession, envU
   }));
 
   app.post("/api/finance/auth/forgot", safely(async (req, res) => {
-    const to = financeAddress(await financeLogin(pool, envUser, envPasscode));
+    const to = await financeAddress(pool, await financeLogin(pool, envUser, envPasscode));
     if (!to || !(await sendCode(pool, "finance", req.ip, to))) return res.status(503).json({ error: "No code could be sent. Check the finance email setup." });
     res.json({ ok: true });
   }));

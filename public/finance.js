@@ -238,6 +238,7 @@ document.querySelectorAll("[data-change]").forEach((button) => (button.onclick =
   $("loginChangeError").textContent = "";
   $("newUsername").value = $("officer").textContent;
   $("loginChange").showModal();
+  api("/api/finance/auth/email").then((d) => ($("newEmail").value = d.email)).catch(() => {});
 }));
 $("loginChangeCancel").onclick = () => $("loginChange").close();
 $("loginChangeForm").addEventListener("submit", async (e) => {
@@ -246,7 +247,7 @@ $("loginChangeForm").addEventListener("submit", async (e) => {
   try {
     const data = await api("/api/finance/auth/credentials", {
       method: "POST",
-      body: JSON.stringify({ currentPasscode: $("currentPasscode").value, newUsername: $("newUsername").value.trim(), newPasscode: $("newPasscode").value }),
+      body: JSON.stringify({ currentPasscode: $("currentPasscode").value, newUsername: $("newUsername").value.trim(), newPasscode: $("newPasscode").value, newEmail: $("newEmail").value.trim() }),
     });
     $("loginChange").close();
     show(true, data.officer);
