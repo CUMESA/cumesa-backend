@@ -84,13 +84,14 @@ function render() {
   feed();
 }
 
-async function load() {
+async function load(quiet) {
   $("error").textContent = "";
-  if (!claims.length) $("rows").innerHTML = `<tr><td colspan="5" class="empty">Loading claims…</td></tr>`;
+  if (quiet !== true && !claims.length) $("rows").innerHTML = `<tr><td colspan="5" class="empty">Loading claims…</td></tr>`;
   try {
     claims = (await api("/api/finance/claims?status=all")).claims || [];
     render();
     loadHelp();
+    Live.start(() => !$("app").hidden && load(true), () => Boolean(document.querySelector("#helpList details[open]")));
     if (!document.querySelector("dialog[open]")) Tour.first(`tour:finance:${$("officer").textContent}`, window.TOUR);
   } catch (err) {
     $("error").textContent = err.message;

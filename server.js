@@ -95,6 +95,16 @@ app.use(
   })
 );
 
+// Open portals ask this to learn when to reload their lists. It never touches the database.
+let changedAt = Date.now();
+app.use((req, res, next) => {
+  res.on("finish", () => {
+    if (req.method === "POST" && res.statusCode < 400 && !req.originalUrl.includes("/auth/")) changedAt = Date.now();
+  });
+  next();
+});
+app.get("/api/changes", (_req, res) => res.set("Cache-Control", "no-store").json({ at: changedAt }));
+
 registerPayments(app, { pool, requireStudentAuth, requireFinanceAuth, getStudentRecord, updateStudentDueStatus });
 
 app.use(express.json({ limit: "2mb" }));

@@ -25,7 +25,7 @@ window.when = (value) => {
   panel.id = "notes";
   panel.popover = "auto";
   document.body.append(panel);
-  let key = "notes", items = [];
+  let key = "notes", items = [], known = null;
 
   const read = () => {
     try { return { seen: [], read: [], cleared: [], ...JSON.parse(localStorage.getItem(key)) }; } catch { return { seen: [], read: [], cleared: [] }; }
@@ -66,5 +66,20 @@ window.when = (value) => {
     }
     draw();
   });
-  window.Notify = { set(owner, list) { key = `notes:${owner}`; items = list; draw(); } };
+  window.Notify = {
+    set(owner, list) {
+      const same = key === `notes:${owner}`;
+      key = `notes:${owner}`;
+      items = list;
+      draw();
+      const fresh = same && known ? list.filter((i) => !known.has(i.id) && !read().seen.includes(i.id)) : [];
+      known = new Set([...(same && known ? known : []), ...list.map((i) => i.id)]);
+      const toast = document.getElementById("toast");
+      if (fresh.length && toast) {
+        toast.textContent = fresh.length === 1 ? fresh[0].title : `${fresh.length} new notifications`;
+        toast.hidden = false;
+        setTimeout(() => (toast.hidden = true), 4000);
+      }
+    },
+  };
 })();

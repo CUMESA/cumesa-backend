@@ -106,12 +106,14 @@ function renderClaims() {
   ]);
 }
 
-async function load() {
+async function load(quiet) {
   renderHeader();
   show(true);
   $("error").textContent = "";
-  $("balance").textContent = "…";
-  $("dueList").innerHTML = `<p class="empty">Loading your dues…</p>`;
+  if (quiet !== true) {
+    $("balance").textContent = "…";
+    $("dueList").innerHTML = `<p class="empty">Loading your dues…</p>`;
+  }
   try {
     const [d, c, h] = await Promise.all([api("/api/dues"), api("/api/claims"), api("/api/assistance").catch(() => help)]);
     help = h;
@@ -121,9 +123,10 @@ async function load() {
     renderHeader();
     renderDues();
     renderClaims();
+    Live.start(() => student && load(true), () => Boolean(document.querySelector("dialog[open]")));
     Tour.first(`tour:student:${student.reg_no}`, window.TOUR, () => go("dues"));
   } catch (err) {
-    if (!student) return;
+    if (!student || quiet === true) return;
     // Never show a ₦0.00 balance just because loading failed
     $("balance").textContent = "—";
     $("dueList").innerHTML = "";
