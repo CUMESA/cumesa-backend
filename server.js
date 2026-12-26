@@ -730,6 +730,8 @@ app.get("/api/dues", requireStudentAuth, async (req, res) => {
         const proof = await dueEvidence(pool, student.id, level);
         if (proof === "paid") statusMap.set(level, "paid");
         else if (proof && statusMap.get(level) !== "paid") statusMap.set(level, "pending_confirmation");
+        // "Pending" with no claim behind it came from the old spreadsheet: the student may still claim
+        else if (!proof && statusMap.get(level) === "pending_confirmation") statusMap.set(level, "awaiting_confirmation");
       }
 
       const dues = cdRes.rows.map((row) => {

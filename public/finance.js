@@ -104,7 +104,7 @@ let helpTab = "pending", requests = [];
 function renderHelp() {
   const inTab = (r) => (helpTab === "past" ? ["used", "declined"].includes(r.status) : r.status === helpTab);
   document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === helpTab));
-  $("resetForm").hidden = helpTab !== "reset";
+  $("resetForm").hidden = $("codesForm").hidden = helpTab !== "reset";
   $("helpList").hidden = helpTab === "reset";
   $("helpList").innerHTML = requests.filter(inTab).map((r) => `
     <details class="req">
@@ -283,10 +283,29 @@ $("loginChangeForm").addEventListener("submit", async (e) => {
 
 $("resetForm").addEventListener("submit", async (e) => {
   e.preventDefault();
+  const reset = e.submitter?.value === "reset";
+  const reg_no = $("resetReg").value.trim();
   try {
-    await api("/api/finance/students/reset", { method: "POST", body: JSON.stringify({ reg_no: $("resetReg").value }) });
-    $("resetForm").reset();
-    toast("Password reset.");
+    const data = await api(reset ? "/api/finance/students/reset" : "/api/finance/codes", { method: "POST", body: JSON.stringify({ reg_no }) });
+    $("oneCode").textContent = `${reg_no}: activation code ${reset ? data.code : data.codes[0].code}. It is only shown once.`;
+  } catch (err) {
+    $("oneCode").textContent = err.message;
+  }
+});
+$("codesForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const level = $("codeLevel").value;
+  try {
+    const { codes } = await api("/api/finance/codes", { method: "POST", body: JSON.stringify({ level }) });
+    // Quoted, and formulas neutralised, so a spreadsheet opens it safely
+    const cell = (v) => `"${String(v ?? "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+    const lines = [["Reg number", "Matric number", "Name", "Level", "Activation code"], ...codes.map((c) => [c.reg_no, c.matric_no, c.full_name, c.current_level, c.code])];
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob(["\ufeff" + lines.map((l) => l.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
+    link.download = `activation-codes-${level}-level.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+    toast(`${codes.length} codes downloaded.`);
   } catch (err) {
     toast(err.message);
   }

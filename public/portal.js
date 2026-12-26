@@ -17,6 +17,7 @@ function statusOf(raw) {
   const s = String(raw || "").trim().toLowerCase();
   if (["paid", "verified", "approved"].includes(s)) return ["verified", "Paid"];
   if (s.startsWith("pending")) return ["pending", "Under review"];
+  if (s === "awaiting_confirmation") return ["", "Awaiting confirmation"];
   if (s === "rejected") return ["rejected", "Rejected"];
   return ["", "Not paid"];
 }
@@ -79,7 +80,7 @@ function renderDues() {
   $("dueList").innerHTML = dues.map((d, i) => `
     <div class="item ${statusOf(d.status)[0]}">
       <strong>${esc(titleOf(d))}</strong><strong>${naira(d.amount)}</strong>
-      ${badge(d.status)}
+      ${badge(d.status)}${d.status === "awaiting_confirmation" ? `<small class="muted" style="grid-column:1/-1;justify-self:start;order:1">We couldn’t match a payment for this yet. If you paid, submit a claim with the details.</small>` : ""}
       <span>${["", "rejected"].includes(statusOf(d.status)[0]) ? actions(d, i) : ""}</span>
     </div>`).join("") || `<p class="empty">No dues recorded for you yet.</p>`;
 }
@@ -175,7 +176,7 @@ $("gateForm").addEventListener("submit", async (e) => {
     await api("/api/account", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: $("gateEmail").value, password: $("gatePassword").value }),
+      body: JSON.stringify({ code: $("gateCode").value, email: $("gateEmail").value, password: $("gatePassword").value }),
     });
     $("gate").close();
     go("dues");
