@@ -43,8 +43,8 @@ function show(signedIn) {
 }
 
 function go(page) {
-  ["dues", "history"].forEach((p) => ($(p).hidden = p !== page));
-  $("title").textContent = page === "dues" ? "My dues" : "Payment history";
+  ["dues", "history", "settings"].forEach((p) => ($(p).hidden = p !== page));
+  $("title").textContent = { dues: "My dues", history: "Payment history", settings: "Settings" }[page];
   $("search").hidden = page !== "history";
   document.querySelectorAll("[data-page]").forEach((b) => b.classList.toggle("on", b.dataset.page === page));
 }
@@ -96,7 +96,13 @@ function renderClaims() {
       ${note ? `<span class="err">${esc(note)}</span>` : ""}
     </div>`;
   }).join("") || `<p class="empty">${q ? "No payments match your search." : "No payment claims submitted yet."}</p>`;
-  $("bell").dataset.n = claims.filter((c) => statusOf(c.status)[0] === "rejected").length;
+  const heading = { verified: "Payment confirmed", rejected: "Claim rejected", pending: "Claim received" };
+  Notify.set(`student:${student.reg_no}`, [
+    ...help.requests.filter((r) => ["approved", "declined"].includes(r.status)).map((r) => ({ id: `help${r.id}:${r.status}`, title: `Assistance request ${r.status}`,
+      text: `${r.due_level} Level dues${r.officer_note ? ` · ${r.officer_note}` : ""}`, open: () => go("dues") })),
+    ...claims.map((c) => ({ id: `claim${c.id}:${statusOf(c.status)[0]}`, title: heading[statusOf(c.status)[0]] || "Claim update",
+      text: `${naira(c.amount)} · ${c.payment_ref}${c.rejection_reason ? ` · ${c.rejection_reason}` : ""}`, open: () => go("history") })),
+  ]);
 }
 
 async function load() {
@@ -114,6 +120,7 @@ async function load() {
     renderHeader();
     renderDues();
     renderClaims();
+    Tour.first(`tour:student:${student.reg_no}`, window.TOUR, () => go("dues"));
   } catch (err) {
     if (!student) return;
     // Never show a ₦0.00 balance just because loading failed
@@ -314,8 +321,7 @@ $("helpForm").addEventListener("submit", async (e) => {
   }
 });
 $("search").addEventListener("input", renderClaims);
-$("bell").onclick = () => go("history");
-$("more").onclick = () => $("moreSheet").showModal();
+$("replay").onclick = () => Tour.start(window.TOUR, () => go("dues"));
 $("cancel").onclick = () => $("claim").close();
 
 if (WHO_PAID_URL) {

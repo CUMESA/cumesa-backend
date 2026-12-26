@@ -3,11 +3,13 @@ import { audit } from "./payments.js";
 import { limitAttempts, hash, financeLogin, saveFinanceLogin } from "./security.js";
 
 const ready = () => Boolean(process.env.MAIL_URL && process.env.MAIL_SECRET);
-// The address saved in the portal wins, then FINANCE_EMAIL, then a username that is an email
-export async function financeAddress(pool, login) {
+// There is exactly one finance email. FINANCE_EMAIL only fills it the first time.
+export async function financeAddress(pool) {
   const exists = (await pool.query("SELECT to_regclass('public.app_settings') IS NOT NULL AS x")).rows[0].x;
-  const saved = exists && (await pool.query("SELECT value FROM app_settings WHERE key = 'finance_email'")).rows[0]?.value;
-  return saved || process.env.FINANCE_EMAIL || (login.username.includes("@") ? login.username : "");
+  if (!exists) return process.env.FINANCE_EMAIL || "";
+  if (process.env.FINANCE_EMAIL)
+    await pool.query("INSERT INTO app_settings (key, value) VALUES ('finance_email', $1) ON CONFLICT (key) DO NOTHING", [process.env.FINANCE_EMAIL.trim().toLowerCase()]);
+  return (await pool.query("SELECT value FROM app_settings WHERE key = 'finance_email'")).rows[0]?.value || "";
 }
 
 export async function sendMail(to, subject, text) {
@@ -36,7 +38,7 @@ const CLAIM = {
   claim_approval_reversed: ["A payment approval was reversed", "is no longer approved."],
 };
 const HELP = ["assistance_requested", "assistance_approved", "assistance_declined"];
-const OTHER = ["account_created", "login_changed"];
+const OTHER = ["account_created", "login_changed", "login_email_changed"];
 
 async function compose(pool, row, finance) {
   const out = [];
@@ -60,9 +62,13 @@ async function compose(pool, row, finance) {
     const s = await student(row.target_id);
     out.push([s?.email, "Your CUMESA Finance password is set", `Hello ${s?.full_name},\n\nA password was created for your account. If this wasn't you, tell the Finance Team.`]);
   } else {
-    // Old addresses are warned too, so a change can't be hidden by swapping the email
-    for (const to of new Set([finance, ...(row.metadata?.notify || [])].filter(Boolean)))
-      out.push([to, "The finance login was changed", "The finance username, passcode or email was changed. If this wasn't you, act immediately."]);
+    if (row.action === "login_email_changed") {
+      const { from, to } = row.metadata || {};
+      out.push([from, "This email has been removed from CUMESA Finance", `This address is no longer used by the finance portal. It was replaced by ${to}. If you didn't expect this, contact the Finance Team immediately.`]);
+      out.push([to, "This is now the CUMESA Finance email", "This address is now the primary email for the finance portal. Alerts and reset codes will come here."]);
+    } else if (!row.metadata?.quiet) {
+      out.push([finance, "The finance login was changed", "The finance username or passcode was changed. If this wasn't you, act immediately."]);
+    }
   }
   return out;
 }
@@ -71,7 +77,7 @@ async function flush(pool, envUser, envPasscode) {
   const due = await pool.query(`SELECT id, action, target_id, metadata FROM audit_logs a WHERE action = ANY($1) AND created_at > NOW() - INTERVAL '1 hour'
     AND NOT EXISTS (SELECT 1 FROM mail_log m WHERE m.audit_id = a.id) ORDER BY id LIMIT 100`, [[...Object.keys(CLAIM), ...HELP, ...OTHER]]);
   if (!due.rowCount) return;
-  const finance = await financeAddress(pool, await financeLogin(pool, envUser, envPasscode));
+  const finance = await financeAddress(pool);
   for (const row of due.rows) {
     // Marking first means two requests can never send the same email
     if (!(await pool.query("INSERT INTO mail_log (audit_id) VALUES ($1) ON CONFLICT DO NOTHING", [row.id])).rowCount) continue;
@@ -138,7 +144,7 @@ export function registerMail(app, { pool, requireStudentAuth, issueSession, envU
   }));
 
   app.post("/api/finance/auth/forgot", safely(async (req, res) => {
-    const to = await financeAddress(pool, await financeLogin(pool, envUser, envPasscode));
+    const to = await financeAddress(pool);
     if (!to || !(await sendCode(pool, "finance", req.ip, to))) return res.status(503).json({ error: "No code could be sent. Check the finance email setup." });
     res.json({ ok: true });
   }));

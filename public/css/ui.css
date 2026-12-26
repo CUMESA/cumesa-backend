@@ -59,3 +59,5 @@ dl{display:grid;grid-template-columns:110px 1fr;margin:18px 0}dt,dd{margin:0;pad
 .tools select{width:100%}#table thead,#table .wide{display:none}#table tr{display:grid;grid-template-columns:1fr auto;border-bottom:1px solid var(--line);padding:8px 0}#table td{border:0;padding:2px 0!important}#table .empty{grid-column:1/-1;padding:40px 0!important}
 .bottom{display:flex;position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding:0 8px env(safe-area-inset-bottom);z-index:3}.bottom .nav{flex:1;flex-direction:column;gap:2px;font-size:11px;border-left:0;border-top:2px solid transparent;padding:9px;text-align:center}.bottom .nav.on{border-color:var(--blue)}
 .toast{left:16px;right:16px;bottom:84px}}
+
+.req{border-bottom:1px solid var(--line);padding:14px 0;max-width:720px}.req summary{cursor:pointer;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.req>*+*{margin-top:10px}

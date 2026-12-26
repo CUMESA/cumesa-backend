@@ -50,9 +50,9 @@ function toast(message) {
 
 function go(name) {
   if ($("detail").open) $("detail").close();
-  ["claims", "recon", "help"].forEach((p) => ($(p).hidden = p !== name));
+  ["claims", "recon", "help", "settings"].forEach((p) => ($(p).hidden = p !== name));
   $("search").hidden = name !== "claims";
-  $("title").textContent = { claims: "Payment claims", recon: "Reconciliation", help: "Assistance requests" }[name];
+  $("title").textContent = { claims: "Payment claims", recon: "Reconciliation", help: "Assistance requests", settings: "Settings" }[name];
   document.querySelectorAll("[data-page]").forEach((b) => b.classList.toggle("on", b.dataset.page === name));
 }
 
@@ -81,7 +81,7 @@ function render() {
   const sum = (a) => a.reduce((t, c) => t + Number(c.amount || 0), 0);
   $("stats").innerHTML = [["Awaiting review", pending.length], ["Pending amount", naira(sum(pending))], ["Verified amount", naira(sum(verified))]]
     .map(([k, v]) => `<div><span class="muted">${k}</span><strong>${v}</strong></div>`).join("");
-  $("bell").dataset.n = pending.length;
+  feed();
 }
 
 async function load() {
@@ -91,6 +91,7 @@ async function load() {
     claims = (await api("/api/finance/claims?status=all")).claims || [];
     render();
     loadHelp();
+    if (!document.querySelector("dialog[open]")) Tour.first(`tour:finance:${$("officer").textContent}`, window.TOUR);
   } catch (err) {
     $("error").textContent = err.message;
     if (!claims.length) $("rows").innerHTML = "";
@@ -98,25 +99,46 @@ async function load() {
 }
 
 const reasons = { debited: "Says they were debited", unavailable: "Couldn’t complete a payment", arrangement: "Authorised arrangement", other: "Other" };
+let helpTab = "pending", requests = [];
+function renderHelp() {
+  const inTab = (r) => (helpTab === "past" ? ["used", "declined"].includes(r.status) : r.status === helpTab);
+  document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === helpTab));
+  $("resetForm").hidden = helpTab !== "reset";
+  $("helpList").hidden = helpTab === "reset";
+  $("helpList").innerHTML = requests.filter(inTab).map((r) => `
+    <details class="req">
+      <summary><strong>${esc(r.full_name)}</strong><span class="muted">${esc(r.due_level)} Level · ${esc(reasons[r.reason])}</span></summary>
+      <p class="muted">${esc(r.matric_no || r.reg_no)}</p><p>${esc(r.message)}</p>
+      ${r.officer ? `<p class="muted">${esc(r.officer)}: ${esc(r.officer_note || "no note")}</p>` : ""}
+      ${["pending", "approved"].includes(r.status) ? `<input data-note="${r.id}" placeholder="Note to student (needed to decline)">
+      <div class="row"><button class="danger" data-decide="decline" data-request="${r.id}">${r.status === "approved" ? "Withdraw approval" : "Decline"}</button>${r.status === "pending" ? `<button class="primary" data-decide="approve" data-request="${r.id}">Approve for 7 days</button>` : ""}</div>` : ""}
+    </details>`).join("") || `<p class="empty">Nothing here.</p>`;
+}
+// Everything waiting on an officer, shown under the bell
+function feed() {
+  Notify.set("finance", [
+    ...requests.filter((r) => r.status === "pending").map((r) => ({ id: `help${r.id}`, title: "Assistance request", text: `${r.full_name} · ${r.due_level} Level dues`,
+      open: () => { go("help"); helpTab = "pending"; renderHelp(); } })),
+    ...claims.filter((c) => state(c) === "pending").map((c) => ({ id: `claim${c.id}`, title: "New payment claim", text: `${c.student_name} · ${naira(c.amount)}`,
+      open: () => { go("claims"); openClaim(String(c.id)); } })),
+  ]);
+}
 async function loadHelp() {
   $("helpError").textContent = "";
   try {
-    const list = (await api("/api/finance/assistance")).requests;
-    $("helpList").innerHTML = list.map((r) => `
-      <div class="box">
-        <div><strong>${esc(r.full_name)}</strong> <span class="muted">${esc(r.matric_no || r.reg_no)} · ${esc(r.due_level)} Level dues</span></div>
-        <div><span class="badge ${r.status === "approved" || r.status === "used" ? "verified" : r.status === "declined" ? "rejected" : ""}">${esc(r.status)}</span> ${esc(reasons[r.reason])}</div>
-        <p>${esc(r.message)}</p>
-        ${r.officer ? `<p class="muted">${esc(r.officer)}: ${esc(r.officer_note || "no note")}</p>` : ""}
-        ${["pending", "approved"].includes(r.status) ? `<input data-note="${r.id}" placeholder="Note to student (needed to decline)">
-        <div class="row"><button class="danger" data-decide="decline" data-request="${r.id}">${r.status === "approved" ? "Withdraw approval" : "Decline"}</button>${r.status === "pending" ? `<button class="primary" data-decide="approve" data-request="${r.id}">Approve for 7 days</button>` : ""}</div>` : ""}
-      </div>`).join("") || `<p class="empty">No assistance requests.</p>`;
-    const waiting = list.filter((r) => r.status === "pending").length;
-    document.querySelectorAll('[data-page="help"]').forEach((b) => (b.lastChild.textContent = waiting ? `Requests (${waiting})` : "Requests"));
+    requests = (await api("/api/finance/assistance")).requests;
+    renderHelp();
+    feed();
   } catch (err) {
     $("helpError").textContent = err.message;
   }
 }
+$("helpTabs").addEventListener("click", (e) => {
+  if (!e.target.dataset.tab) return;
+  helpTab = e.target.dataset.tab;
+  renderHelp();
+});
+$("replay").onclick = () => Tour.start(window.TOUR);
 $("helpList").addEventListener("click", async (e) => {
   const button = e.target.closest("[data-decide]");
   if (!button) return;
@@ -323,8 +345,6 @@ $("level").addEventListener("change", () => { page = 0; render(); });
 $("prev").onclick = () => { page--; render(); };
 $("next").onclick = () => { page++; render(); };
 $("refresh").onclick = load;
-$("bell").onclick = () => { status = "pending"; page = 0; $("search").value = $("level").value = ""; go("claims"); render(); };
-$("more").onclick = () => $("moreSheet").showModal();
 $("cancel").onclick = () => $("reject").close();
 $("preview").onclick = () => reconcile(false);
 $("apply").onclick = () => reconcile(true);
