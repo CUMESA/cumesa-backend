@@ -29,3 +29,27 @@
     }
   };
 })();
+
+// Any button that sends something shows a spinner and can't be pressed twice
+(() => {
+  let pressed = null;
+  document.addEventListener("click", (e) => (pressed = e.target.closest("button")), true);
+  document.addEventListener("submit", (e) => (pressed = e.submitter || pressed), true);
+  document.head.insertAdjacentHTML("beforeend", `<style>.busy{position:relative;color:transparent!important;pointer-events:none}
+  .busy::after{content:"";position:absolute;top:50%;left:50%;width:16px;height:16px;margin:-8px;border-radius:50%;border:2px solid var(--muted);border-top-color:transparent;animation:spin .7s linear infinite}
+  .primary.busy::after{border-color:var(--on);border-top-color:transparent}@keyframes spin{to{transform:rotate(360deg)}}</style>`);
+  const send = window.fetch;
+  window.fetch = async (url, options) => {
+    const button = options?.method && options.method !== "GET" ? pressed : null;
+    if (!button) return send(url, options);
+    const was = button.disabled;
+    button.classList.add("busy");
+    button.disabled = true;
+    try {
+      return await send(url, options);
+    } finally {
+      button.classList.remove("busy");
+      button.disabled = was;
+    }
+  };
+})();

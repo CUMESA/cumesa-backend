@@ -4,7 +4,7 @@
   "start_url": "/finance.html",
   "display": "browser",
   "background_color": "#ffffff",
-  "theme_color": "#111827",
+  "theme_color": "#250f34",
   "icons": [
     {
       "src": "icon-finance-192.png",

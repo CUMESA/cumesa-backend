@@ -8,6 +8,7 @@ import multer from "multer";
 import pg from "pg";
 import { registerPayments, audit, lockDue, dueEvidence } from "./payments.js";
 import { limitAttempts, financeLogin, saveFinanceLogin } from "./security.js";
+import { registerAccounts, passwordStamp } from "./accounts.js";
 import { registerAssistance, restricted, findApproval, useApproval } from "./assistance.js";
 
 const { Pool } = pg;
@@ -97,6 +98,11 @@ registerPayments(app, { pool, requireStudentAuth, requireFinanceAuth, getStudent
 
 app.use(express.json({ limit: "2mb" }));
 app.use(["/api/auth/login", "/api/finance/auth/login"], limitAttempts);
+registerAccounts(app, {
+  pool, requireStudentAuth, requireFinanceAuth,
+  issueSession: (req, res, studentId, v) =>
+    setSessionCookie(req, res, STUDENT_COOKIE, signToken({ role: "student", studentId, v, exp: Date.now() + SESSION_TTL_MS }, SESSION_SECRET)),
+});
 registerAssistance(app, { pool, requireStudentAuth, requireFinanceAuth, getStudentRecord });
 
 if (FRONTEND_DIR) {
@@ -188,7 +194,7 @@ function timingSafeEqualStr(a, b) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-function requireStudentAuth(req, res, next) {
+async function requireStudentAuth(req, res, next) {
   if (!SESSION_SECRET) {
     return res.status(503).json({ error: "SESSION_SECRET is not configured." });
   }
@@ -198,6 +204,14 @@ function requireStudentAuth(req, res, next) {
     return res.status(401).json({ error: "Student authentication required." });
   }
   req.studentSession = session;
+  if (req.path === "/api/account") return next();
+  try {
+    const stamp = await passwordStamp(pool, session.studentId);
+    if (!stamp || session.v !== stamp) return res.status(401).json({ error: "Please sign in with your password." });
+  } catch (err) {
+    console.error("Student session check failed:", err.message);
+    return res.status(500).json({ error: "Couldn’t check your session. Try again." });
+  }
   return next();
 }
 
@@ -920,6 +934,10 @@ app.post(
         [req.studentSession.studentId, persistedDueId, paymentRef, accountName, amountKobo, receiptKey]
       );
 
+      const paidOn = String(req.body?.payment_date || "");
+      if (claimCols.has("paid_on") && /^\d{4}-\d{2}-\d{2}$/.test(paidOn))
+        await client.query("UPDATE payment_claims SET paid_on = $2 WHERE id = $1", [claimRes.rows[0].id, paidOn]);
+
       await updateStudentDueStatus(
         client,
         req.studentSession.studentId,
@@ -1020,6 +1038,7 @@ app.get("/api/finance/claims", requireFinanceAuth, async (req, res) => {
 
     const selectParts = ["pc.id"];
     if (claimCols.has("student_id")) selectParts.push("pc.student_id");
+    if (claimCols.has("paid_on")) selectParts.push("pc.paid_on::text AS paid_on");
     if (claimCols.has("due_id"))
       selectParts.push((await relationExists(pool, "student_dues"))
         ? "pc.due_id, COALESCE((SELECT 'level-' || d.level FROM student_dues d WHERE d.id::text = pc.due_id::text), pc.due_id::text) AS due_label"

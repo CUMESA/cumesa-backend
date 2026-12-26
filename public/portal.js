@@ -129,13 +129,49 @@ function openClaim(due) {
   $("dueId").value = due.due_id ?? due.id ?? `level-${levelOf(due)}`;
   $("claimMeta").textContent = `${titleOf(due)} · ${naira(due.amount)}`;
   $("amount").value = Number(due.amount) > 0 ? Number(due.amount).toFixed(2) : "";
-  $("paymentDate").value = new Date().toISOString().slice(0, 10);
-  $("accountName").value = student.full_name || "";
+  // Left empty on purpose so students enter the real sender and date
+  $("paymentDate").max = new Date().toLocaleDateString("en-CA");
   $("accountNumber").textContent = help.account?.number || "";
   $("accountBank").textContent = `Pay into ${help.account?.bank || ""}`;
   $("accountName2").textContent = help.account?.name || "";
   $("claim").showModal();
 }
+
+let firstTime = false;
+async function openGate() {
+  firstTime = !(await api("/api/account")).hasAccount;
+  $("gateForm").reset();
+  $("gateError").textContent = "";
+  $("gateTitle").textContent = firstTime ? "Protect your account" : "Enter your password";
+  $("gateText").textContent = firstTime ? "Create a password so only you can use your account. Use at least 8 characters." : "One more step to open your account.";
+  document.querySelectorAll("#gate .new").forEach((el) => {
+    el.hidden = !firstTime;
+    el.querySelector("input").required = firstTime;
+  });
+  $("gatePassword").autocomplete = firstTime ? "new-password" : "current-password";
+  $("gatePassword").minLength = firstTime ? 8 : 1;
+  $("gate").showModal();
+}
+$("gateCancel").onclick = async () => {
+  await api("/api/auth/logout", { method: "POST" }).catch(() => {});
+  $("gate").close();
+};
+$("gateForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (firstTime && $("gatePassword").value !== $("gateRepeat").value) return ($("gateError").textContent = "The passwords don’t match.");
+  try {
+    await api("/api/account", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: $("gateEmail").value, password: $("gatePassword").value }),
+    });
+    $("gate").close();
+    go("dues");
+    load();
+  } catch (err) {
+    $("gateError").textContent = err.message;
+  }
+});
 
 $("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -151,8 +187,7 @@ $("loginForm").addEventListener("submit", async (e) => {
     }));
     if (!data.student) throw new Error("Unable to sign in. Check your details.");
     student = data.student;
-    go("dues");
-    load();
+    await openGate();
   } catch (err) {
     $("loginError").textContent = err.message;
   } finally {

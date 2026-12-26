@@ -134,7 +134,7 @@ async function openClaim(id) {
   if (!c) return;
   openId = id;
   const file = String(c.receipt_key || "").split("/").pop();
-  const rows = [["Student", c.student_name], ["Matric no.", c.matric_no], ["Due", due(c)], ["Amount", naira(c.amount)], ["Reference", c.payment_ref], ["Sender", c.account_name], ["Reason", c.rejection_reason], ["Verified by", c.verified_by]];
+  const rows = [["Student", c.student_name], ["Matric no.", c.matric_no], ["Due", due(c)], ["Amount", naira(c.amount)], ["Reference", c.payment_ref], ["Sender", c.account_name], ["Date sent", c.paid_on], ["Reason", c.rejection_reason], ["Verified by", c.verified_by]];
   $("detail").innerHTML = `
     <form method="dialog" class="row" style="margin:0"><h2>Claim details</h2><button>Close</button></form>
     <p style="margin-top:16px">${badge(c)}</p>
@@ -256,6 +256,16 @@ $("loginChangeForm").addEventListener("submit", async (e) => {
   }
 });
 
+$("resetForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await api("/api/finance/students/reset", { method: "POST", body: JSON.stringify({ reg_no: $("resetReg").value }) });
+    $("resetForm").reset();
+    toast("Password reset.");
+  } catch (err) {
+    toast(err.message);
+  }
+});
 $("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("loginError").textContent = "";

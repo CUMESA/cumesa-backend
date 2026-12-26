@@ -61,7 +61,7 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
       <table id="table"><thead><tr><th>Student</th><th class="wide">Due</th><th class="wide">Reference</th><th>Amount</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table>
       <div class="pager"><span id="count" class="muted"></span><button id="prev">Previous</button><button id="next">Next</button></div>
     </section>
-    <section id="help" class="page" hidden><p id="helpError" class="err" role="alert"></p><div id="helpList"></div></section>
+    <section id="help" class="page" hidden><p id="helpError" class="err" role="alert"></p><div id="helpList"></div><form id="resetForm" class="box"><h2>Reset a student’s password</h2><p class="muted">Confirm who you’re speaking to first. They create a new password at their next sign-in.</p><input id="resetReg" placeholder="Registration number" aria-label="Registration number" required><div><button>Reset password</button></div></form></section>
     <section id="recon" class="page" hidden>
       <div class="box">
         <h2>Match a bank statement</h2>

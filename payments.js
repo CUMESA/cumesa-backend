@@ -6,7 +6,7 @@ const has = async (db, t) => (await db.query("SELECT to_regclass($1) IS NOT NULL
 export async function audit(db, actorType, actor, action, entityId, details = {}) {
   if (await has(db, "audit_logs"))
     await db.query("INSERT INTO audit_logs (actor_type, actor_id, action, target_type, target_id, metadata) VALUES ($1,$2,$3,$4,$5,$6)",
-      [actorType, String(actor), action, action.startsWith("payment_") ? "payment" : action.startsWith("assistance_") ? "assistance_request" : action.startsWith("login_") ? "finance_login" : "payment_claim", String(entityId), details]);
+      [actorType, String(actor), action, action.startsWith("payment_") ? "payment" : action.startsWith("assistance_") ? "assistance_request" : action.startsWith("login_") ? "finance_login" : action.startsWith("account_") ? "student_account" : "payment_claim", String(entityId), details]);
 }
 
 // Serialises every write for one student's due until the transaction ends

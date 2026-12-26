@@ -85,10 +85,10 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
   </div>
   <form id="claimForm">
     <input id="dueId" name="due_id" type="hidden">
-    <label>Sender’s account name<input id="accountName" name="account_name" required></label>
+    <label>Name on the account that sent the money<input id="accountName" name="account_name" autocomplete="off" placeholder="Exactly as the sending bank shows it" required><small class="muted">If someone paid for you, enter their name, not yours.</small></label>
     <label>Payment reference / Session ID<input id="paymentRef" name="payment_ref" required></label>
     <label>Amount paid (₦)<input id="amount" name="amount" type="number" step="0.01" min="1" required></label>
-    <label>Date paid<input id="paymentDate" name="payment_date" type="date" required></label>
+    <label>Date the money was sent<input id="paymentDate" name="payment_date" type="date" required><small class="muted">Check your bank receipt. It may not be today.</small></label>
     <label>Receipt (optional, JPG, PNG, WebP or PDF, photos are resized; PDF up to 2 MB)<input id="receipt" name="receipt" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
     <p id="claimError" class="err" role="alert"></p>
     <div class="row"><button type="button" id="cancel">Cancel</button><button id="submit" class="primary">Submit claim</button></div>
@@ -103,6 +103,17 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
     <label>Explain briefly<textarea id="helpMessage" rows="4" minlength="10" maxlength="1000" required></textarea></label>
     <p id="helpError" class="err" role="alert"></p>
     <div class="row"><button type="button" id="helpCancel">Cancel</button><button class="primary">Send request</button></div>
+  </form>
+</dialog>
+<dialog id="gate">
+  <h2 id="gateTitle"></h2>
+  <p id="gateText" class="muted" style="margin:8px 0 18px"></p>
+  <form id="gateForm">
+    <label class="new">Email address<input id="gateEmail" type="email" autocomplete="email"></label>
+    <label>Password<input id="gatePassword" type="password" required></label>
+    <label class="new">Repeat password<input id="gateRepeat" type="password" autocomplete="new-password"></label>
+    <p id="gateError" class="err" role="alert"></p>
+    <div class="row"><button type="button" id="gateCancel">Cancel</button><button class="primary">Continue</button></div>
   </form>
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>

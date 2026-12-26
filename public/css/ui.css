@@ -1,6 +1,6 @@
 @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap");
-:root{color-scheme:light;--bg:#fff;--card:#fff;--soft:#f5f6f9;--text:#12151c;--muted:#5d6472;--line:#dcdfe6;--blue:#1f4fc4;--on:#fff;--tint:#eef2fc;--ok:#146c43;--bad:#a92f27;--warn:#855600;--brass:var(--blue);--serif:"Source Serif 4",Georgia,serif}
-:root[data-theme=dark]{color-scheme:dark;--bg:#0f1117;--card:#151821;--soft:#1a1e28;--text:#e8eaf0;--muted:#9aa1b0;--line:#2b303c;--blue:#85a8ff;--on:#0b1020;--tint:#1a233b;--ok:#6cc79a;--bad:#f0918a;--warn:#e2b45c}
+:root{color-scheme:light;--bg:#fff;--card:#fff;--soft:#f5f6f9;--text:#12151c;--muted:#5d6472;--line:#dcdfe6;--blue:#6e2e96;--on:#fff;--tint:#f4ecfa;--ok:#146c43;--bad:#a92f27;--warn:#855600;--brass:var(--blue);--serif:"Source Serif 4",Georgia,serif}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1117;--card:#151821;--soft:#1a1e28;--text:#e8eaf0;--muted:#9aa1b0;--line:#2b303c;--blue:#c79be8;--on:#1d0b2b;--tint:#2c1a3a;--ok:#6cc79a;--bad:#f0918a;--warn:#e2b45c}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 "IBM Plex Sans",-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
 h1,h2,p{margin:0}h1,h2{font-family:var(--serif);font-weight:600;letter-spacing:-.01em}h1{font-size:28px;line-height:1.2}h2{font-size:21px}.muted{color:var(--muted)}
@@ -12,12 +12,12 @@ button.primary{background:var(--blue);border-color:var(--blue);color:var(--on)}b
 label{display:block;margin:0 0 18px;font-weight:500;font-size:13px}label input,label textarea{margin-top:6px;font-weight:400;font-size:14px}
 svg.i{width:20px;height:20px;fill:currentColor;flex:none;vertical-align:middle}
 /* Sign in: a letterhead sheet on a ruled ground */
-.login{min-height:100dvh;display:grid;grid-template-columns:minmax(0,520px) minmax(0,420px);justify-content:center;align-content:center;align-items:center;gap:clamp(32px,7vw,120px);padding:40px 24px;position:relative;overflow:hidden;color:#fff;background:repeating-linear-gradient(transparent 0 39px,#ffffff12 39px 40px),#0c1838}
-body.student .login{background-color:#1b45ad}
+.login{min-height:100dvh;display:grid;grid-template-columns:minmax(0,520px) minmax(0,420px);justify-content:center;align-content:center;align-items:center;gap:clamp(32px,7vw,120px);padding:40px 24px;position:relative;overflow:hidden;color:#fff;background:repeating-linear-gradient(transparent 0 39px,#ffffff12 39px 40px),#250f34}
+body.student .login{background-color:#6e2e96}
 .login::after{content:"";position:absolute;width:760px;height:760px;left:-240px;bottom:-280px;background:url(../cumesa-logo.png) center/contain no-repeat;filter:brightness(0) invert(1);opacity:.05;pointer-events:none}
 .hero{display:grid;gap:24px;justify-items:start;position:relative;z-index:1}
 .plate{width:128px;height:128px;border-radius:50%;background:#fff;display:grid;place-items:center;outline:1px solid #ffffff80;outline-offset:7px}.plate img{width:116px}
-.hero h2{font-size:clamp(38px,5vw,62px);font-weight:400;line-height:1.05;letter-spacing:-.025em}.hero p{color:#cdd7f3;max-width:38ch;font-size:15px;border-top:1px solid #ffffff55;padding-top:18px}
+.hero h2{font-size:clamp(38px,5vw,62px);font-weight:400;line-height:1.05;letter-spacing:-.025em}.hero p{color:#e3d3ef;max-width:38ch;font-size:15px;border-top:1px solid #ffffff55;padding-top:18px}
 .enter{position:relative;z-index:1;background:var(--card);color:var(--text);padding:44px 40px;border-radius:4px;box-shadow:0 40px 80px -30px #000a}
 .enter::before{content:"";position:absolute;left:40px;right:40px;top:0;height:7px;border-block:2px solid var(--blue)}
 .enter h1{font-size:32px}.enter form{margin-top:28px}.enter input:not([type=checkbox]){border-width:0 0 1px;border-color:var(--muted);border-radius:0;padding:9px 0;outline:0;background:none;font-size:16px}.enter input:focus{border-color:var(--blue);box-shadow:0 1px var(--blue)}.enter .primary{width:100%;padding:13px;font-size:15px}.enter .err{margin-top:12px}

@@ -7,7 +7,7 @@ const tries = new Map();
 export function limitAttempts(req, res, next) {
   const now = Date.now();
   if (tries.size > 5000) for (const [k, v] of tries) if (v.until < now) tries.delete(k);
-  const name = String(req.body?.username || req.body?.reg_no || req.financeSession?.actor || "").trim().toLowerCase().slice(0, 80);
+  const name = String(req.body?.username || req.body?.reg_no || req.financeSession?.actor || req.studentSession?.studentId || "").trim().toLowerCase().slice(0, 80);
   const keys = [[`${req.ip}|${name}`, 5], [req.ip, 30]].map(([key, max]) => {
     let entry = tries.get(key);
     if (!entry || entry.until < now) tries.set(key, (entry = { count: 0, until: now + WINDOW }));
@@ -23,9 +23,9 @@ export function limitAttempts(req, res, next) {
   next();
 }
 
-const hash = (passcode, salt = crypto.randomBytes(16).toString("hex")) =>
+export const hash = (passcode, salt = crypto.randomBytes(16).toString("hex")) =>
   `scrypt$${salt}$${crypto.scryptSync(passcode, salt, 64).toString("hex")}`;
-const same = (a, b) => {
+export const same = (a, b) => {
   const x = crypto.createHash("sha256").update(a).digest();
   return crypto.timingSafeEqual(x, crypto.createHash("sha256").update(b).digest());
 };
