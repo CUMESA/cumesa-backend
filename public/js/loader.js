@@ -53,3 +53,27 @@
     }
   };
 })();
+
+// A bar along the top whenever a tap is waiting on the server, so nothing looks ignored
+(() => {
+  document.head.insertAdjacentHTML("beforeend", `<style>#progress{position:fixed;left:0;top:0;height:3px;width:100%;z-index:30;background:var(--blue);transform-origin:left;animation:progress 8s cubic-bezier(.1,.7,.2,1) forwards;pointer-events:none}
+  @keyframes progress{from{transform:scaleX(.05)}to{transform:scaleX(.95)}}body.waiting,body.waiting button{cursor:progress}</style>`);
+  let tapped = 0, open = 0;
+  document.addEventListener("click", () => (tapped = Date.now()), true);
+  const send = window.fetch;
+  window.fetch = async (url, options) => {
+    if (Date.now() - tapped > 800 || String(url).includes("/api/changes")) return send(url, options);
+    if (!open++) {
+      document.body.insertAdjacentHTML("beforeend", '<div id="progress"></div>');
+      document.body.classList.add("waiting");
+    }
+    try {
+      return await send(url, options);
+    } finally {
+      if (!--open) {
+        document.getElementById("progress")?.remove();
+        document.body.classList.remove("waiting");
+      }
+    }
+  };
+})();

@@ -37,6 +37,7 @@
     at = n;
     const [chapter, page, sel, title, text, extra = {}] = steps[n];
     if (page) window.go(page);
+    if (extra.click) document.querySelector(extra.click)?.click();
     box.querySelector(".tip")?.remove();
     const tip = document.createElement("div");
     tip.className = "tip";

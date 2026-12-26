@@ -60,13 +60,7 @@ function renderHeader() {
 
 // What a student can do about an unpaid due
 function actions(d, i) {
-  const request = help.requests.find((r) => r.due_level === levelOf(d));
-  const claim = `<button class="primary" data-due="${i}">Submit payment</button>`;
-  const ask = `<button data-help="${i}">Having trouble paying?</button>`;
-  if (request?.usable) return `<small class="muted">Approved until ${new Date(request.expires_at).toLocaleDateString("en-NG")}</small><br>${claim}`;
-  if (request?.status === "pending") return `<small class="muted">Assistance requested ${when(request.created_at)}. Please don’t pay again.</small>${help.restricted ? "" : "<br>" + claim}`;
-  const note = request?.status === "declined" ? `<small class="err">${esc(request.officer_note)}</small><br>` : "";
-  return note + (help.restricted ? ask : `${ask} ${claim}`);
+  return `<button class="primary" data-due="${i}">Submit payment</button>`;
 }
 
 function renderDues() {
@@ -100,8 +94,6 @@ function renderClaims() {
   }).join("") || `<p class="empty">${q ? "No payments match your search." : "No payment claims submitted yet."}</p>`;
   const heading = { verified: "Payment confirmed", rejected: "Claim rejected", pending: "Claim received" };
   Notify.set(`student:${student.reg_no}`, [
-    ...help.requests.filter((r) => ["approved", "declined"].includes(r.status)).map((r) => ({ id: `help${r.id}:${r.status}`, title: `Assistance request ${r.status}`,
-      text: `${r.due_level} Level dues${r.officer_note ? ` · ${r.officer_note}` : ""}`, time: r.decided_at || r.created_at, open: () => go("dues") })),
     ...claims.map((c) => ({ id: `claim${c.id}:${statusOf(c.status)[0]}`, title: heading[statusOf(c.status)[0]] || "Claim update",
       text: `${naira(c.amount)} · ${c.payment_ref}${c.rejection_reason ? ` · ${c.rejection_reason}` : ""}`, time: c.decided_at || c.verified_at || c.created_at, open: () => go("history") })),
   ]);
@@ -113,7 +105,8 @@ async function load(quiet) {
   $("error").textContent = "";
   if (quiet !== true) {
     $("balance").textContent = "…";
-    $("dueList").innerHTML = `<p class="empty">Loading your dues…</p>`;
+    $("claimList").innerHTML = `<p class="empty loading">Loading your payments…</p>`;
+    $("dueList").innerHTML = `<p class="empty loading">Loading your dues…</p>`;
   }
   try {
     const [d, c, h] = await Promise.all([api("/api/dues"), api("/api/claims"), api("/api/assistance").catch(() => help)]);

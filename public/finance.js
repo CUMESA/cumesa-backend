@@ -50,9 +50,9 @@ function toast(message) {
 
 function go(name) {
   if ($("detail").open) $("detail").close();
-  ["claims", "recon", "help", "settings"].forEach((p) => ($(p).hidden = p !== name));
+  ["claims", "recon", "overview", "students", "settings"].forEach((p) => ($(p).hidden = p !== name));
   $("search").hidden = name !== "claims";
-  $("title").textContent = { claims: "Payment claims", recon: "Reconciliation", help: "Assistance requests", settings: "Settings" }[name];
+  $("title").textContent = { claims: "Payment claims", recon: "Reconciliation", students: "Students", settings: "Settings", overview: "Payment overview" }[name];
   document.querySelectorAll("[data-page]").forEach((b) => b.classList.toggle("on", b.dataset.page === name));
 }
 
@@ -90,8 +90,8 @@ async function load(quiet) {
   try {
     claims = (await api("/api/finance/claims?status=all")).claims || [];
     render();
-    loadHelp();
-    Live.start(() => !$("app").hidden && load(true), () => Boolean(document.querySelector("#helpList details[open]")));
+    window.loadOverview?.();
+    Live.start(() => !$("app").hidden && load(true));
     if (!document.querySelector("dialog[open]")) Tour.first(`tour:finance:${$("officer").textContent}`, window.TOUR);
   } catch (err) {
     $("error").textContent = err.message;
@@ -99,60 +99,18 @@ async function load(quiet) {
   }
 }
 
-const reasons = { debited: "Says they were debited", unavailable: "Couldn’t complete a payment", arrangement: "Authorised arrangement", other: "Other" };
-let helpTab = "pending", requests = [];
-function renderHelp() {
-  const inTab = (r) => (helpTab === "past" ? ["used", "declined"].includes(r.status) : r.status === helpTab);
-  document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === helpTab));
-  $("resetForm").hidden = $("codesForm").hidden = helpTab !== "reset";
-  $("helpList").hidden = helpTab === "reset";
-  $("helpList").innerHTML = requests.filter(inTab).map((r) => `
-    <details class="req">
-      <summary><strong>${esc(r.full_name)}</strong><span class="muted">${esc(r.due_level)} Level · ${esc(reasons[r.reason])} · ${when(r.created_at)}</span></summary>
-      <p class="muted">${esc(r.matric_no || r.reg_no)}</p><p>${esc(r.message)}</p>
-      ${r.officer ? `<p class="muted">${esc(r.officer)}: ${esc(r.officer_note || "no note")} ${r.decided_at ? `· ${when(r.decided_at)}` : ""}</p>` : ""}
-      ${r.status === "approved" ? `<p class="muted">Approval ends ${when(r.expires_at)}</p>` : ""}
-      ${["pending", "approved"].includes(r.status) ? `<input data-note="${r.id}" placeholder="Note to student (needed to decline)">
-      <div class="row"><button class="danger" data-decide="decline" data-request="${r.id}">${r.status === "approved" ? "Withdraw approval" : "Decline"}</button>${r.status === "pending" ? `<button class="primary" data-decide="approve" data-request="${r.id}">Approve for 7 days</button>` : ""}</div>` : ""}
-    </details>`).join("") || `<p class="empty">Nothing here.</p>`;
-}
-// Everything waiting on an officer, shown under the bell
+// New claims show under the bell
 function feed() {
-  Notify.set("finance", [
-    ...requests.filter((r) => r.status === "pending").map((r) => ({ id: `help${r.id}`, title: "Assistance request", text: `${r.full_name} · ${r.due_level} Level dues`, time: r.created_at,
-      open: () => { go("help"); helpTab = "pending"; renderHelp(); } })),
-    ...claims.filter((c) => state(c) === "pending").map((c) => ({ id: `claim${c.id}`, title: "New payment claim", text: `${c.student_name} · ${naira(c.amount)}`, time: c.created_at,
-      open: () => { go("claims"); openClaim(String(c.id)); } })),
-  ]);
+  Notify.set("finance", claims.filter((c) => state(c) === "pending").map((c) => ({ id: `claim${c.id}`, title: "New payment claim", text: `${c.student_name} · ${naira(c.amount)}`, time: c.created_at,
+    open: () => { go("claims"); openClaim(String(c.id)); } })));
 }
-async function loadHelp() {
-  $("helpError").textContent = "";
-  try {
-    requests = (await api("/api/finance/assistance")).requests;
-    renderHelp();
-    feed();
-  } catch (err) {
-    $("helpError").textContent = err.message;
-  }
-}
-$("helpTabs").addEventListener("click", (e) => {
-  if (!e.target.dataset.tab) return;
-  helpTab = e.target.dataset.tab;
-  renderHelp();
+$("studentTabs").addEventListener("click", (e) => {
+  const panel = e.target.dataset.panel;
+  if (!panel) return;
+  document.querySelectorAll("[data-panel]").forEach((b) => b.classList.toggle("on", b.dataset.panel === panel));
+  document.querySelectorAll("[data-show]").forEach((el) => (el.hidden = el.dataset.show !== panel));
 });
 $("replay").onclick = () => Tour.start(window.TOUR);
-$("helpList").addEventListener("click", async (e) => {
-  const button = e.target.closest("[data-decide]");
-  if (!button) return;
-  const id = button.dataset.request;
-  try {
-    await api(`/api/finance/assistance/${id}`, { method: "POST", body: JSON.stringify({ decision: button.dataset.decide, note: document.querySelector(`[data-note="${id}"]`).value }) });
-    loadHelp();
-  } catch (err) {
-    $("helpError").textContent = err.message;
-  }
-});
-
 async function openClaim(id) {
   const c = claims.find((x) => String(x.id) === id);
   if (!c) return;
@@ -163,7 +121,7 @@ async function openClaim(id) {
     <form method="dialog" class="row" style="margin:0"><h2>Claim details</h2><button>Close</button></form>
     <p style="margin-top:16px">${badge(c)}</p>
     <dl>${rows.filter((r) => r[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
-    <div id="receipt" class="muted">${file ? "Loading receipt…" : "No receipt attached."}</div>
+    <div id="receipt" class="muted ${file ? "loading" : ""}">${file ? "Loading receipt…" : "No receipt attached."}</div>
     <p id="actionError" class="err"></p>
     ${state(c) === "pending" ? `<div class="row"><button class="danger" data-act="reject">Reject</button><button class="primary" data-act="approve">Approve</button></div>` : ""}
     ${state(c) === "verified" ? `<div class="row"><button class="danger" data-act="reverse">Reverse approval</button></div>` : ""}`;
@@ -183,6 +141,7 @@ async function openClaim(id) {
     if (blobUrl) URL.revokeObjectURL(blobUrl);
     blobUrl = URL.createObjectURL(blob);
     const tag = blob.type === "application/pdf" ? "iframe" : "img";
+    $("receipt").classList.remove("loading");
     $("receipt").innerHTML = `<${tag} class="receipt" src="${blobUrl}" title="Payment receipt" alt="Payment receipt"></${tag}>`;
   } catch (err) {
     if (openId === id) $("receipt").textContent = err.message;

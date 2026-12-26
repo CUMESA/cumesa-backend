@@ -10,6 +10,8 @@ import { registerPayments, audit, lockDue, dueEvidence } from "./payments.js";
 import { limitAttempts, financeLogin, saveFinanceLogin } from "./security.js";
 import { registerAccounts, passwordStamp } from "./accounts.js";
 import { registerMail, financeAddress } from "./mail.js";
+import { registerOverview } from "./overview.js";
+import { registerRoster } from "./roster.js";
 import { registerAssistance, restricted, findApproval, useApproval } from "./assistance.js";
 
 const { Pool } = pg;
@@ -119,6 +121,8 @@ registerAccounts(app, {
   issueSession: (req, res, studentId, v) =>
     setSessionCookie(req, res, STUDENT_COOKIE, signToken({ role: "student", studentId, v, exp: Date.now() + SESSION_TTL_MS }, SESSION_SECRET)),
 });
+registerRoster(app, { pool, requireFinanceAuth });
+registerOverview(app, { pool, requireFinanceAuth });
 registerAssistance(app, { pool, requireStudentAuth, requireFinanceAuth, getStudentRecord });
 
 if (FRONTEND_DIR) {

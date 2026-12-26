@@ -1,7 +1,8 @@
 import { audit, dueEvidence } from "./payments.js";
 
 // Off unless switched on in .env, so students are never left without a way to pay
-export const restricted = () => process.env.MANUAL_CLAIMS_RESTRICTED === "true";
+// The request screens are hidden for now, so claims must never be locked behind them
+export const restricted = () => false;
 const ACCOUNT = { bank: "Covenant Microfinance Bank", number: "0520030878", name: "CU MECHANICAL ENGINEERING STUDENT" };
 
 // Returns the approval this claim would use up, or null. Call inside the claim transaction.
