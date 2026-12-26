@@ -29,6 +29,7 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
     <label class="peek"><input type="checkbox" onchange="passcode.type=this.checked?'text':'password'">Show passcode</label>
     <button class="primary">Sign in</button>
     <p id="loginError" class="err" role="alert"></p>
+    <p style="margin-top:14px;text-align:center"><button type="button" id="forgot">Forgot passcode?</button></p>
   </form>
   </div>
 </section>
@@ -100,11 +101,21 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
   <p class="muted" style="margin:8px 0 18px">Anyone else signed in will be signed out.</p>
   <form id="loginChangeForm">
     <label>Current passcode<input id="currentPasscode" type="password" autocomplete="current-password" required></label>
-    <label>New username<input id="newUsername" autocomplete="username" minlength="3" maxlength="60" required></label>
+    <label>New username (use your email to get alerts and reset codes)<input id="newUsername" autocomplete="username" minlength="3" maxlength="60" required></label>
     <label>New passcode (10 characters or more)<input id="newPasscode" type="password" autocomplete="new-password" minlength="10" required></label>
     <label>Repeat new passcode<input id="repeatPasscode" type="password" autocomplete="new-password" required></label>
     <p id="loginChangeError" class="err" role="alert"></p>
     <div class="row"><button type="button" id="loginChangeCancel">Cancel</button><button class="primary">Save</button></div>
+  </form>
+</dialog>
+<dialog id="resetCode">
+  <h2>Reset your passcode</h2>
+  <p id="codeText" class="muted" style="margin:8px 0 18px"></p>
+  <form id="codeForm">
+    <label>6-digit code<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+    <label>New passcode<input id="codeSecret" type="password" autocomplete="new-password" minlength="10" required></label>
+    <p id="codeError" class="err" role="alert"></p>
+    <div class="row"><button type="button" id="codeCancel">Cancel</button><button class="primary">Save</button></div>
   </form>
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>

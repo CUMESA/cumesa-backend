@@ -150,6 +150,7 @@ async function openGate() {
   });
   $("gatePassword").autocomplete = firstTime ? "new-password" : "current-password";
   $("gatePassword").minLength = firstTime ? 8 : 1;
+  $("forgot").hidden = firstTime;
   $("gate").showModal();
 }
 $("gateCancel").onclick = async () => {
@@ -170,6 +171,32 @@ $("gateForm").addEventListener("submit", async (e) => {
     load();
   } catch (err) {
     $("gateError").textContent = err.message;
+  }
+});
+
+const json = (body) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+$("forgot").onclick = async () => {
+  try {
+    const { sentTo } = await api("/api/account/forgot", { method: "POST" });
+    $("gate").close();
+    $("codeForm").reset();
+    $("codeError").textContent = "";
+    $("codeText").textContent = `We sent a code to ${sentTo}. Check your spam folder too.`;
+    $("resetCode").showModal();
+  } catch (err) {
+    $("gateError").textContent = err.message;
+  }
+};
+$("codeCancel").onclick = () => $("resetCode").close();
+$("codeForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await api("/api/account/reset", json({ code: $("code").value, password: $("codeSecret").value }));
+    $("resetCode").close();
+    go("dues");
+    load();
+  } catch (err) {
+    $("codeError").textContent = err.message;
   }
 });
 

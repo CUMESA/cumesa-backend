@@ -9,6 +9,7 @@ import pg from "pg";
 import { registerPayments, audit, lockDue, dueEvidence } from "./payments.js";
 import { limitAttempts, financeLogin, saveFinanceLogin } from "./security.js";
 import { registerAccounts, passwordStamp } from "./accounts.js";
+import { registerMail } from "./mail.js";
 import { registerAssistance, restricted, findApproval, useApproval } from "./assistance.js";
 
 const { Pool } = pg;
@@ -98,6 +99,11 @@ registerPayments(app, { pool, requireStudentAuth, requireFinanceAuth, getStudent
 
 app.use(express.json({ limit: "2mb" }));
 app.use(["/api/auth/login", "/api/finance/auth/login"], limitAttempts);
+registerMail(app, {
+  pool, requireStudentAuth, envUser: FINANCE_USER, envPasscode: FINANCE_PASSCODE,
+  issueSession: (req, res, studentId, v) =>
+    setSessionCookie(req, res, STUDENT_COOKIE, signToken({ role: "student", studentId, v, exp: Date.now() + SESSION_TTL_MS }, SESSION_SECRET)),
+});
 registerAccounts(app, {
   pool, requireStudentAuth, requireFinanceAuth,
   issueSession: (req, res, studentId, v) =>
@@ -204,7 +210,7 @@ async function requireStudentAuth(req, res, next) {
     return res.status(401).json({ error: "Student authentication required." });
   }
   req.studentSession = session;
-  if (req.path === "/api/account") return next();
+  if (req.path.startsWith("/api/account")) return next();
   try {
     const stamp = await passwordStamp(pool, session.studentId);
     if (!stamp || session.v !== stamp) return res.status(401).json({ error: "Please sign in with your password." });

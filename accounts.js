@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { audit } from "./payments.js";
+import { sendMail } from "./mail.js";
 import { limitAttempts, hash, same } from "./security.js";
 
 export const passwordStamp = async (pool, studentId) => {
@@ -43,10 +44,11 @@ export function registerAccounts(app, { pool, requireStudentAuth, requireFinance
   }));
 
   app.post("/api/finance/students/reset", requireFinanceAuth, safely(async (req, res) => {
-    const gone = await pool.query("DELETE FROM student_accounts WHERE student_id IN (SELECT id::text FROM students WHERE UPPER(reg_no)=UPPER($1)) RETURNING student_id",
+    const gone = await pool.query("DELETE FROM student_accounts WHERE student_id IN (SELECT id::text FROM students WHERE UPPER(reg_no)=UPPER($1)) RETURNING student_id, email",
       [String(req.body?.reg_no || "").trim()]);
     if (!gone.rowCount) return res.status(404).json({ error: "No password is set for that registration number." });
     await audit(pool, "finance", req.financeSession.actor, "account_reset", gone.rows[0].student_id);
+    sendMail(gone.rows[0].email, "Your password was reset", "The Finance Team reset your password. Create a new one at your next sign-in.");
     res.json({ ok: true });
   }));
 }

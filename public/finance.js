@@ -266,6 +266,30 @@ $("resetForm").addEventListener("submit", async (e) => {
     toast(err.message);
   }
 });
+$("forgot").onclick = async () => {
+  $("loginError").textContent = "";
+  try {
+    await api("/api/finance/auth/forgot", { method: "POST" });
+    $("codeForm").reset();
+    $("codeError").textContent = "";
+    $("codeText").textContent = "We sent a code to the finance email address.";
+    $("resetCode").showModal();
+  } catch (err) {
+    $("loginError").textContent = err.message;
+  }
+};
+$("codeCancel").onclick = () => $("resetCode").close();
+$("codeForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await api("/api/finance/auth/reset", { method: "POST", body: JSON.stringify({ code: $("code").value, passcode: $("codeSecret").value }) });
+    $("resetCode").close();
+    toast("Passcode changed. Sign in with the new one.");
+  } catch (err) {
+    $("codeError").textContent = err.message;
+  }
+});
+
 $("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("loginError").textContent = "";

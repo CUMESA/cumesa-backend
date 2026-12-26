@@ -113,7 +113,18 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
     <label>Password<input id="gatePassword" type="password" required></label>
     <label class="new">Repeat password<input id="gateRepeat" type="password" autocomplete="new-password"></label>
     <p id="gateError" class="err" role="alert"></p>
+    <button type="button" id="forgot">Forgot password?</button>
     <div class="row"><button type="button" id="gateCancel">Cancel</button><button class="primary">Continue</button></div>
+  </form>
+</dialog>
+<dialog id="resetCode">
+  <h2>Reset your password</h2>
+  <p id="codeText" class="muted" style="margin:8px 0 18px"></p>
+  <form id="codeForm">
+    <label>6-digit code<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+    <label>New password<input id="codeSecret" type="password" autocomplete="new-password" minlength="8" required></label>
+    <p id="codeError" class="err" role="alert"></p>
+    <div class="row"><button type="button" id="codeCancel">Cancel</button><button class="primary">Save</button></div>
   </form>
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>
