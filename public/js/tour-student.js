@@ -7,6 +7,6 @@ window.TOUR = [
   ["More", "dues", ".paid-link", "See who’s paid", "Opens the separate payment checker. It may not update straight away."],
   ["More", "history", '[data-page="history"]', "Payment history", "Every claim you have sent, its status and any reason. You also get emails when something changes."],
   ["More", "dues", "#bell", "Notifications", "Updates on your claims and requests. Open one, mark them as read or clear them."],
-  ["More", "settings", "#settings", "Settings", "Change the theme, sign out or replay this tour."],
+  ["More", "settings", "#settings", "Settings", "Change your password or the theme, sign out, or replay this tour."],
   ["Done", "dues", null, "That’s it", "Keep your password private and keep your bank receipt until your due shows Paid."],
 ];

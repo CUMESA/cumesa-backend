@@ -43,6 +43,20 @@ export function registerAccounts(app, { pool, requireStudentAuth, requireFinance
     await unlock(req, res, id);
   }));
 
+  // Needs the current password; other devices are signed out
+  app.post("/api/account/password", requireStudentAuth, limitAttempts, safely(async (req, res, id) => {
+    const found = await account(id);
+    const current = String(req.body?.current || "");
+    const password = String(req.body?.password || "");
+    if (!found || !same(hash(current, found.password_hash.split("$")[1]), found.password_hash))
+      return res.status(403).json({ error: "Your current password is wrong." });
+    if (password.length < 8) return res.status(400).json({ error: "Use at least 8 characters." });
+    const email = (await pool.query("UPDATE student_accounts SET password_hash=$2 WHERE student_id=$1 RETURNING email", [id, hash(password)])).rows[0].email;
+    await audit(pool, "student", id, "account_password_changed", id);
+    sendMail(email, "Your password was changed", "Your CUMESA Finance password was just changed. If this wasn't you, tell the Finance Team.");
+    await unlock(req, res, id);
+  }));
+
   app.post("/api/finance/students/reset", requireFinanceAuth, safely(async (req, res) => {
     const gone = await pool.query("DELETE FROM student_accounts WHERE student_id IN (SELECT id::text FROM students WHERE UPPER(reg_no)=UPPER($1)) RETURNING student_id, email",
       [String(req.body?.reg_no || "").trim()]);

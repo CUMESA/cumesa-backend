@@ -63,7 +63,7 @@ function actions(d, i) {
   const claim = `<button class="primary" data-due="${i}">Submit payment</button>`;
   const ask = `<button data-help="${i}">Having trouble paying?</button>`;
   if (request?.usable) return `<small class="muted">Approved until ${new Date(request.expires_at).toLocaleDateString("en-NG")}</small><br>${claim}`;
-  if (request?.status === "pending") return `<small class="muted">Assistance requested. Please don’t pay again.</small>${help.restricted ? "" : "<br>" + claim}`;
+  if (request?.status === "pending") return `<small class="muted">Assistance requested ${when(request.created_at)}. Please don’t pay again.</small>${help.restricted ? "" : "<br>" + claim}`;
   const note = request?.status === "declined" ? `<small class="err">${esc(request.officer_note)}</small><br>` : "";
   return note + (help.restricted ? ask : `${ask} ${claim}`);
 }
@@ -93,15 +93,16 @@ function renderClaims() {
     <div class="item">
       <strong>${esc(c.payment_ref || c.reference || c.id)}</strong><strong>${naira(c.amount)}</strong>
       <span class="muted">${esc(c.account_name || "-")}</span>${badge(c.status)}
+      <small class="muted">Sent ${when(c.created_at)}</small><small class="muted">${statusOf(c.status)[0] !== "pending" && (c.decided_at || c.verified_at) ? `${statusOf(c.status)[0] === "verified" ? "Approved" : "Rejected"} ${when(c.decided_at || c.verified_at)}` : ""}</small>
       ${note ? `<span class="err">${esc(note)}</span>` : ""}
     </div>`;
   }).join("") || `<p class="empty">${q ? "No payments match your search." : "No payment claims submitted yet."}</p>`;
   const heading = { verified: "Payment confirmed", rejected: "Claim rejected", pending: "Claim received" };
   Notify.set(`student:${student.reg_no}`, [
     ...help.requests.filter((r) => ["approved", "declined"].includes(r.status)).map((r) => ({ id: `help${r.id}:${r.status}`, title: `Assistance request ${r.status}`,
-      text: `${r.due_level} Level dues${r.officer_note ? ` · ${r.officer_note}` : ""}`, open: () => go("dues") })),
+      text: `${r.due_level} Level dues${r.officer_note ? ` · ${r.officer_note}` : ""}`, time: r.decided_at || r.created_at, open: () => go("dues") })),
     ...claims.map((c) => ({ id: `claim${c.id}:${statusOf(c.status)[0]}`, title: heading[statusOf(c.status)[0]] || "Claim update",
-      text: `${naira(c.amount)} · ${c.payment_ref}${c.rejection_reason ? ` · ${c.rejection_reason}` : ""}`, open: () => go("history") })),
+      text: `${naira(c.amount)} · ${c.payment_ref}${c.rejection_reason ? ` · ${c.rejection_reason}` : ""}`, time: c.decided_at || c.verified_at || c.created_at, open: () => go("history") })),
   ]);
 }
 
@@ -204,6 +205,27 @@ $("codeForm").addEventListener("submit", async (e) => {
     load();
   } catch (err) {
     $("codeError").textContent = err.message;
+  }
+});
+
+$("changePassword").onclick = () => {
+  $("passwordForm").reset();
+  $("passwordError").textContent = "";
+  $("passwordChange").showModal();
+};
+$("passwordCancel").onclick = () => $("passwordChange").close();
+$("passwordForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if ($("newPassword").value !== $("againPassword").value) return ($("passwordError").textContent = "The new passwords don’t match.");
+  try {
+    await api("/api/account/password", json({ current: $("oldPassword").value, password: $("newPassword").value }));
+    $("passwordChange").close();
+    $("toast").textContent = "Password changed.";
+    $("toast").hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => ($("toast").hidden = true), 3500);
+  } catch (err) {
+    $("passwordError").textContent = err.message;
   }
 });
 

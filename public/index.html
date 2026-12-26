@@ -61,6 +61,7 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
     </section>
   <section id="settings" class="page" hidden>
       <div class="box"><h2>Appearance</h2><div class="seg"><button data-set="light">Light</button><button data-set="dark">Dark</button><button data-set="system">System</button></div></div>
+      <div class="box"><h2>Password</h2><p class="muted">You’ll need your current password.</p><div><button type="button" id="changePassword">Change password</button></div></div>
       <div class="box"><h2>Help</h2><p class="muted">A guided walk through the whole portal.</p><div><button type="button" id="replay" class="primary">Take the tour</button></div></div>
       <div class="box"><div><button type="button" class="danger" data-logout>Sign out</button></div></div>
     </section>
@@ -130,6 +131,17 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
     <label>New password<input id="codeSecret" type="password" autocomplete="new-password" minlength="8" required></label>
     <p id="codeError" class="err" role="alert"></p>
     <div class="row"><button type="button" id="codeCancel">Cancel</button><button class="primary">Save</button></div>
+  </form>
+</dialog>
+<dialog id="passwordChange">
+  <h2>Change password</h2>
+  <p class="muted" style="margin:8px 0 18px">Your other devices will be signed out.</p>
+  <form id="passwordForm">
+    <label>Current password<input id="oldPassword" type="password" autocomplete="current-password" required></label>
+    <label>New password (8 characters or more)<input id="newPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+    <label>Repeat new password<input id="againPassword" type="password" autocomplete="new-password" required></label>
+    <p id="passwordError" class="err" role="alert"></p>
+    <div class="row"><button type="button" id="passwordCancel">Cancel</button><button class="primary">Save</button></div>
   </form>
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>

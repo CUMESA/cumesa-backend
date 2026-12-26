@@ -25,7 +25,7 @@ export function registerAssistance(app, { pool, requireStudentAuth, requireFinan
   };
 
   app.get("/api/assistance", requireStudentAuth, safely(async (req, res) => {
-    const rows = (await pool.query(`SELECT id, due_level, status, officer_note, expires_at, (status='approved' AND expires_at > NOW()) AS usable
+    const rows = (await pool.query(`SELECT id, due_level, status, officer_note, expires_at, created_at, (SELECT MAX(l.created_at) FROM audit_logs l WHERE l.target_type = 'assistance_request' AND l.target_id = assistance_requests.id::text AND l.action IN ('assistance_approved','assistance_declined')) AS decided_at, (status='approved' AND expires_at > NOW()) AS usable
       FROM assistance_requests WHERE student_id=$1 ORDER BY id DESC`, [String(req.studentSession.studentId)])).rows;
     // The bank account is only sent to students who are allowed to use it
     const account = !restricted() || rows.some((r) => r.usable) ? ACCOUNT : null;
@@ -52,7 +52,7 @@ export function registerAssistance(app, { pool, requireStudentAuth, requireFinan
   }));
 
   app.get("/api/finance/assistance", requireFinanceAuth, safely(async (_req, res) => {
-    const out = await pool.query(`SELECT a.*, s.full_name, s.matric_no, s.reg_no FROM assistance_requests a
+    const out = await pool.query(`SELECT a.*, (SELECT MAX(l.created_at) FROM audit_logs l WHERE l.target_type = 'assistance_request' AND l.target_id = a.id::text AND l.action IN ('assistance_approved','assistance_declined')) AS decided_at, s.full_name, s.matric_no, s.reg_no FROM assistance_requests a
       LEFT JOIN students s ON s.id::text = a.student_id ORDER BY (a.status='pending') DESC, a.id DESC LIMIT 200`);
     res.json({ requests: out.rows });
   }));

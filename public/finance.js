@@ -67,7 +67,7 @@ function render() {
   page = Math.min(page, pages - 1);
   $("rows").innerHTML = list.slice(page * PER_PAGE, (page + 1) * PER_PAGE).map((c) => `
     <tr class="${$("detail").open && String(c.id) === openId ? "sel" : ""}" data-id="${esc(c.id)}" tabindex="0">
-      <td><div class="person"><i class="av">${esc(String(c.student_name || "?").split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase())}</i><span><strong>${esc(c.student_name)}</strong><br><span class="muted">${esc(c.matric_no || c.reg_no)} · ${esc(c.current_level)}L</span></span></div></td>
+      <td><div class="person"><i class="av">${esc(String(c.student_name || "?").split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase())}</i><span><strong>${esc(c.student_name)}</strong><br><span class="muted">${esc(c.matric_no || c.reg_no)} · ${esc(c.current_level)}L</span><br><small class="muted">${when(c.created_at)}</small></span></div></td>
       <td class="wide">${esc(due(c))}</td><td class="wide">${esc(c.payment_ref)}</td>
       <td>${naira(c.amount)}</td><td>${badge(c)}</td>
     </tr>`).join("") || `<tr><td colspan="5" class="empty">${q || level ? "No claims match your search." : "No claims here yet."}</td></tr>`;
@@ -107,9 +107,10 @@ function renderHelp() {
   $("helpList").hidden = helpTab === "reset";
   $("helpList").innerHTML = requests.filter(inTab).map((r) => `
     <details class="req">
-      <summary><strong>${esc(r.full_name)}</strong><span class="muted">${esc(r.due_level)} Level · ${esc(reasons[r.reason])}</span></summary>
+      <summary><strong>${esc(r.full_name)}</strong><span class="muted">${esc(r.due_level)} Level · ${esc(reasons[r.reason])} · ${when(r.created_at)}</span></summary>
       <p class="muted">${esc(r.matric_no || r.reg_no)}</p><p>${esc(r.message)}</p>
-      ${r.officer ? `<p class="muted">${esc(r.officer)}: ${esc(r.officer_note || "no note")}</p>` : ""}
+      ${r.officer ? `<p class="muted">${esc(r.officer)}: ${esc(r.officer_note || "no note")} ${r.decided_at ? `· ${when(r.decided_at)}` : ""}</p>` : ""}
+      ${r.status === "approved" ? `<p class="muted">Approval ends ${when(r.expires_at)}</p>` : ""}
       ${["pending", "approved"].includes(r.status) ? `<input data-note="${r.id}" placeholder="Note to student (needed to decline)">
       <div class="row"><button class="danger" data-decide="decline" data-request="${r.id}">${r.status === "approved" ? "Withdraw approval" : "Decline"}</button>${r.status === "pending" ? `<button class="primary" data-decide="approve" data-request="${r.id}">Approve for 7 days</button>` : ""}</div>` : ""}
     </details>`).join("") || `<p class="empty">Nothing here.</p>`;
@@ -117,9 +118,9 @@ function renderHelp() {
 // Everything waiting on an officer, shown under the bell
 function feed() {
   Notify.set("finance", [
-    ...requests.filter((r) => r.status === "pending").map((r) => ({ id: `help${r.id}`, title: "Assistance request", text: `${r.full_name} · ${r.due_level} Level dues`,
+    ...requests.filter((r) => r.status === "pending").map((r) => ({ id: `help${r.id}`, title: "Assistance request", text: `${r.full_name} · ${r.due_level} Level dues`, time: r.created_at,
       open: () => { go("help"); helpTab = "pending"; renderHelp(); } })),
-    ...claims.filter((c) => state(c) === "pending").map((c) => ({ id: `claim${c.id}`, title: "New payment claim", text: `${c.student_name} · ${naira(c.amount)}`,
+    ...claims.filter((c) => state(c) === "pending").map((c) => ({ id: `claim${c.id}`, title: "New payment claim", text: `${c.student_name} · ${naira(c.amount)}`, time: c.created_at,
       open: () => { go("claims"); openClaim(String(c.id)); } })),
   ]);
 }
@@ -156,7 +157,7 @@ async function openClaim(id) {
   if (!c) return;
   openId = id;
   const file = String(c.receipt_key || "").split("/").pop();
-  const rows = [["Student", c.student_name], ["Matric no.", c.matric_no], ["Due", due(c)], ["Amount", naira(c.amount)], ["Reference", c.payment_ref], ["Sender", c.account_name], ["Date sent", c.paid_on], ["Reason", c.rejection_reason], ["Verified by", c.verified_by]];
+  const rows = [["Student", c.student_name], ["Matric no.", c.matric_no], ["Due", due(c)], ["Amount", naira(c.amount)], ["Reference", c.payment_ref], ["Sender", c.account_name], ["Date sent", c.paid_on], ["Submitted", when(c.created_at)], [state(c) === "verified" ? "Approved" : "Decided", when(c.decided_at || c.verified_at)], ["Reason", c.rejection_reason], ["Verified by", c.verified_by]];
   $("detail").innerHTML = `
     <form method="dialog" class="row" style="margin:0"><h2>Claim details</h2><button>Close</button></form>
     <p style="margin-top:16px">${badge(c)}</p>

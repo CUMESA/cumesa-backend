@@ -653,6 +653,10 @@ app.get("/api/claims", requireStudentAuth, async (req, res) => {
     if (claimCols.has("verified_at")) selectParts.push("verified_at");
     if (claimCols.has("rejection_reason")) selectParts.push("rejection_reason");
 
+    if (claimCols.has("submitted_at") && !claimCols.has("created_at")) selectParts.push("submitted_at AS created_at");
+    else if (claimCols.has("created_at")) selectParts.push("created_at");
+    if (await relationExists(pool, "audit_logs")) selectParts.push("(SELECT MAX(a.created_at) FROM audit_logs a WHERE a.target_type = 'payment_claim' AND a.target_id = payment_claims.id::text AND a.action IN ('claim_approved','claim_approved_csv','claim_rejected','claim_approval_reversed')) AS decided_at");
+
     const orderCol = claimCols.has("created_at")
       ? "created_at"
       : claimCols.has("submitted_at")
@@ -1084,6 +1088,7 @@ app.get("/api/finance/claims", requireFinanceAuth, async (req, res) => {
     if (timestampCol) {
       selectParts.push(`pc.${timestampCol} AS created_at`);
     }
+    if (await relationExists(pool, "audit_logs")) selectParts.push("(SELECT MAX(a.created_at) FROM audit_logs a WHERE a.target_type = 'payment_claim' AND a.target_id = pc.id::text AND a.action IN ('claim_approved','claim_approved_csv','claim_rejected','claim_approval_reversed')) AS decided_at");
 
     let joinSql = "";
     if (hasStudents && claimCols.has("student_id")) {
