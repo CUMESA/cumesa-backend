@@ -82,7 +82,7 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
       <div id="ovList"></div><div class="pager"><span id="ovCount" class="muted"></span><button id="ovPrev">Previous</button><button id="ovNext">Next</button></div>
     </section>
     <section id="students" class="page" hidden>
-      <div class="seg" id="studentTabs"><button data-panel="codes" class="on">Access codes</button><button data-panel="add">Add students</button><button data-panel="level">Change level</button></div>
+      <div class="seg" id="studentTabs"><button data-panel="codes" class="on">Access codes</button><button data-panel="add">Add students</button><button data-panel="level">Change level</button><button data-panel="session">New session</button></div>
       <div data-show="codes"><form id="codesForm" class="box"><h2>Activation codes for a level</h2><p class="muted">Downloads a spreadsheet of codes for students who haven’t signed up. Creating a new list cancels the old codes for that level. Give each course rep only their level.</p><select id="codeLevel" aria-label="Level"><option value="100">100 Level</option><option value="200">200 Level</option><option value="300">300 Level</option><option value="400">400 Level</option><option value="500">500 Level</option></select><div><button class="primary">Download codes</button></div></form><form id="resetForm" class="box"><h2>One student</h2><p class="muted">For a lost code or password. Confirm who you’re speaking to first.</p><input id="resetReg" placeholder="Registration number" aria-label="Registration number" required><div><button name="what" value="code">New code</button> <button name="what" value="reset">Reset password</button></div><p id="oneCode" role="status"></p></form></div>
       <div data-show="add" hidden><div class="box"><h2>Add new students</h2>
         <p class="muted">1. Download the template. 2. Open it in Excel or Google Sheets and fill one student per row, leaving the first row as it is. 3. Save as CSV. 4. Check the file, then add.</p>
@@ -92,6 +92,15 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
         <input id="rosterFile" type="file" accept=".csv,text/csv" aria-label="Student list CSV">
         <div class="row"><button type="button" id="rosterCheck">Check file</button><button type="button" id="rosterAdd" class="primary" disabled>Add students</button></div>
         <p id="rosterResult" role="status"></p></div>
+      </div>
+      <div data-show="session" hidden>
+        <form class="box" id="sessionForm"><h2>Start a new session</h2><p class="muted" id="sessionNow"></p><p class="muted">Everyone moves up one level and 500 Level graduates. Old debts keep their old price.</p>
+          <label>New session<input id="sessionName" placeholder="2027/2028" required></label><div id="amounts"></div>
+          <label>Registration numbers of students NOT moving up (probation or extra year)<textarea id="heldList" rows="3" placeholder="One per line, or leave empty"></textarea></label>
+          <div id="confirmBox" hidden><label>Your passcode, to confirm<input id="sessionPasscode" type="password" autocomplete="current-password"></label></div>
+          <div><button class="primary" id="sessionButton">Preview</button></div><p id="sessionResult" role="status"></p></form>
+        <div class="box" id="undoBox" hidden><h2>Undo</h2><p class="muted" id="undoText"></p><input id="undoPasscode" type="password" placeholder="Your passcode" aria-label="Your passcode"><div><button type="button" class="danger" id="undoButton">Undo new session</button></div></div>
+        <div class="box"><h2>Paying again</h2><label class="peek"><input type="checkbox" data-rule="repeaters">Repeating students pay again</label><label class="peek"><input type="checkbox" data-rule="extra">Extra-year students pay again</label><p class="muted">Applies when a session starts or someone is moved back.</p></div>
       </div>
       <div data-show="level" hidden><form class="box" id="moveForm"><h2>Correct a student’s level</h2><p class="muted">For a wrong level or a late probation result. They will see the dues for the new level.</p>
         <input id="moveReg" placeholder="Registration number" aria-label="Registration number" required><select id="moveLevel" aria-label="New level"><option value="100">100 Level</option><option value="200">200 Level</option><option value="300">300 Level</option><option value="400">400 Level</option><option value="500">500 Level</option></select><input id="moveReason" placeholder="Reason" aria-label="Reason" required>
@@ -160,5 +169,6 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
 <script src="finance.js"></script>
 <script src="js/overview.js"></script>
 <script src="js/roster.js"></script>
+<script src="js/sessions.js"></script>
 </body>
 </html>

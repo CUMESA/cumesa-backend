@@ -1,4 +1,5 @@
 import { audit } from "./payments.js";
+import { holdBack } from "./sessions.js";
 
 const LEVELS = [100, 200, 300, 400, 500];
 
@@ -68,7 +69,19 @@ export function registerRoster(app, { pool, requireFinanceAuth }) {
     const summary = { name: found.full_name, from: found.current_level, to: level };
     // First call only shows who will change, so a mistyped number is caught
     if (req.body?.apply !== true) return res.json(summary);
-    await pool.query("UPDATE students SET current_level = $2 WHERE id = $1", [found.id, level]);
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      // Someone moved back after a new session keeps their old prices
+      await client.query("UPDATE students SET current_level = $2, status = 'active' WHERE id = $1", [found.id, level]);
+      await holdBack(client, found.id, level);
+      await client.query("COMMIT");
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
     await audit(pool, "finance", req.financeSession.actor, "roster_level_changed", found.id, { ...summary, reason });
     res.json(summary);
   }));

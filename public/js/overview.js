@@ -25,7 +25,7 @@
 
   function draw() {
     const eligible = students.filter((s) => s.status !== "nodue");
-    const session = eligible[0]?.session || "";
+    const session = eligible.map((x) => x.session).sort().pop() || "";
     const levels = [...new Set(students.map((s) => s.level))].sort((a, b) => a - b);
     $("ovTop").innerHTML = `<p class="muted">${esc(session)} session · current-level dues</p><p class="big">${share(students).toFixed(1)}% <span>paid</span></p>${bar(eligible)}
       <p class="figures">${[["Eligible", eligible.length], ["Paid", count(eligible, "paid")], ["Awaiting confirmation", count(eligible, "awaiting")], ["Unpaid", count(eligible, "unpaid")], ...(count(students, "nodue") ? [["No due set", count(students, "nodue")]] : [])].map(([k, v]) => `<span><strong>${v}</strong> ${k}</span>`).join("")}</p>`;

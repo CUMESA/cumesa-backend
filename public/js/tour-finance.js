@@ -16,5 +16,6 @@ window.TOUR = [
   ["Students", "students", "#studentTabs", "Access codes", "A student needs a code to create a password. Download a level’s codes for the course rep, or issue one below. A forgotten password is reset here too.", { click: "[data-panel=codes]" }],
   ["Students", "students", "#studentTabs", "Add new students", "Fill in the template and upload it. Nothing is added until every row is correct.", { click: "[data-panel=add]" }],
   ["Students", "students", "#studentTabs", "Correct a level", "For a late result such as probation, move the student to the right level.", { click: "[data-panel=level]" }],
+  ["Students", "students", "#studentTabs", "Start a new session", "Once a year: enter the session and new amounts, list anyone not moving up, preview, then confirm with your passcode. It can be undone until the first new claim. The rules for paying again are here too.", { click: "[data-panel=session]" }],
   ["Done", "claims", null, "You’re ready", "Remember: check the bank first, give reasons when rejecting, and never share your passcode. Every decision is recorded."],
 ];

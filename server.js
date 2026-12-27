@@ -12,6 +12,7 @@ import { registerAccounts, passwordStamp } from "./accounts.js";
 import { registerMail, financeAddress } from "./mail.js";
 import { registerOverview } from "./overview.js";
 import { registerRoster } from "./roster.js";
+import { registerSessions } from "./sessions.js";
 import { registerAssistance, restricted, findApproval, useApproval } from "./assistance.js";
 
 const { Pool } = pg;
@@ -121,6 +122,7 @@ registerAccounts(app, {
   issueSession: (req, res, studentId, v) =>
     setSessionCookie(req, res, STUDENT_COOKIE, signToken({ role: "student", studentId, v, exp: Date.now() + SESSION_TTL_MS }, SESSION_SECRET)),
 });
+registerSessions(app, { pool, requireFinanceAuth, envUser: FINANCE_USER, envPasscode: FINANCE_PASSCODE });
 registerRoster(app, { pool, requireFinanceAuth });
 registerOverview(app, { pool, requireFinanceAuth });
 registerAssistance(app, { pool, requireStudentAuth, requireFinanceAuth, getStudentRecord });
@@ -722,11 +724,11 @@ app.get("/api/dues", requireStudentAuth, async (req, res) => {
       const cdRes = await pool.query(
         `
         SELECT entry_level, due_level, session_label, amount_ngn, amount_words
-        FROM cohort_dues
-        WHERE entry_level = $1 AND due_level <= $1
+        FROM student_amounts
+        WHERE student_id = $1
         ORDER BY due_level ASC
         `,
-        [currentLevel]
+        [student.id]
       );
 
       for (const r of cdRes.rows) {
@@ -875,11 +877,11 @@ app.post(
         const cdRes = await client.query(
           `
           SELECT amount_ngn
-          FROM cohort_dues
-          WHERE entry_level = $1 AND due_level = $2
+          FROM student_amounts
+          WHERE student_id = $1 AND due_level = $2
           LIMIT 1
           `,
-          [currentLevel, requestedLevel]
+          [student.id, requestedLevel]
         );
         if (!cdRes.rows[0]) {
           await client.query("ROLLBACK");

@@ -34,8 +34,8 @@ export function registerOverview(app, { pool, requireFinanceAuth }) {
     const claims = (await pool.query(`SELECT pc.id, d.level, LOWER(pc.status) AS status, pc.amount_kobo / 100 AS amount, pc.payment_ref, pc.submitted_at, pc.rejection_reason
       FROM payment_claims pc LEFT JOIN student_dues d ON d.id::text = pc.due_id::text WHERE pc.student_id = $1 ORDER BY pc.submitted_at DESC`, [student.id])).rows;
     const dues = (await pool.query(`SELECT c.due_level AS level, c.amount_ngn AS amount, c.session_label AS session, LOWER(l.status) AS listed
-      FROM cohort_dues c LEFT JOIN student_level_dues l ON UPPER(l.reg_no) = UPPER($2) AND l.due_level = c.due_level
-      WHERE c.entry_level = $1 AND c.due_level <= $1 ORDER BY c.due_level DESC`, [student.current_level, student.reg_no])).rows;
+      FROM student_amounts c LEFT JOIN student_level_dues l ON UPPER(l.reg_no) = UPPER($2) AND l.due_level = c.due_level
+      WHERE c.student_id = $1 ORDER BY c.due_level DESC`, [student.id, student.reg_no])).rows;
     const history = (await pool.query(`SELECT action, actor_id, created_at FROM audit_logs WHERE target_type = 'payment_claim' AND target_id = ANY($1) ORDER BY created_at DESC`,
       [claims.map((c) => String(c.id))])).rows;
     res.json({ student, claims, history, dues: dues.map((d) => {

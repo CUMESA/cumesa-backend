@@ -131,7 +131,7 @@ export function registerPayments(app, { pool, requireStudentAuth, requireFinance
     const email = String(req.body?.email || "").trim();
     if (!student || !level || !/^\S+@\S+\.\S+$/.test(email))
       return res.status(400).json({ error: "A due and a valid email are required." });
-    const due = (await pool.query("SELECT amount_ngn FROM cohort_dues WHERE entry_level=$1 AND due_level=$2 AND due_level<=$1", [student.current_level, level])).rows[0];
+    const due = (await pool.query("SELECT amount_ngn FROM student_amounts WHERE student_id=$1 AND due_level=$2", [student.id, level])).rows[0];
     if (!due) return res.status(403).json({ error: "That due isn’t available to you." });
 
     const open = (await pool.query("SELECT * FROM payments WHERE student_id=$1 AND due_level=$2 AND status='pending'", [String(student.id), level])).rows[0];
