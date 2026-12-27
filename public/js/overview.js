@@ -42,13 +42,14 @@
     $("detail").innerHTML = '<form method="dialog" class="row" style="margin:0"><h2>Student record</h2><button>Close</button></form><p class="loading muted" style="margin-top:24px">Loading record…</p>';
     if (!$("detail").open) $("detail").showModal();
     try {
-      const { student, dues, claims, history } = await api(`/api/finance/students/${encodeURIComponent(id)}`);
+      const { student, dues, claims, events } = await api(`/api/finance/students/${encodeURIComponent(id)}`);
       if (wanted !== id || !$("detail").open) return;
       $("detail").innerHTML = `<form method="dialog" class="row" style="margin:0"><h2>${esc(student.full_name)}</h2><button>Close</button></form>
         <p class="muted">${esc(student.reg_no)} · ${esc(student.matric_no || "no matric")} · ${student.current_level} Level</p>
-        <h3>Dues</h3>${dues.map((d) => `<div class="line"><span><strong>${d.level} Level</strong> · ${naira(d.amount)}${d.earlier ? '<br><small class="muted">Based on earlier records</small>' : ""}</span>${chip(d.status)}</div>`).join("")}
+        <h3>Dues</h3>${dues.map((d) => `<div class="due"><strong>${d.level} Level · ${naira(d.amount)}</strong>${chip(d.status)}<small>${esc(d.session)}${d.earlier ? " · from earlier records" : ""}</small>${d.earlier ? `<button type="button" data-mark="${d.level}">Remove paid mark</button>` : d.removed && d.status === "unpaid" ? `<button type="button" data-mark="${d.level}" data-restore="1">Restore paid mark</button>` : "<span></span>"}</div>`).join("")}
+        <div id="markBox" class="box" hidden style="margin-top:14px"><input id="markReason" placeholder="Reason" aria-label="Reason"><input id="markPasscode" type="password" placeholder="Your passcode" aria-label="Your passcode"><button type="button" id="markSave" class="primary">Confirm</button><p id="markError" class="err"></p></div>
         <h3>Claims</h3>${claims.map((c) => `<button class="person-row" data-claim="${esc(c.id)}"><span><strong>${naira(c.amount)} · ${esc(c.payment_ref)}</strong><small class="muted">${c.level || "?"} Level · ${when(c.submitted_at)}${c.rejection_reason ? ` · ${esc(c.rejection_reason)}` : ""}</small></span><span class="badge ${esc(c.status)}">${esc(c.status)}</span></button>`).join("") || '<p class="muted">No claims submitted.</p>'}
-        <h3>History</h3>${history.map((h) => `<p class="muted">${esc(h.action.replace(/_/g, " "))} · ${esc(h.action.includes("submitted") ? "student" : h.actor_id)} · ${when(h.created_at)}</p>`).join("") || '<p class="muted">Nothing recorded yet.</p>'}`;
+        <h3>History</h3>${events.map((h) => `<div class="event"><p><strong>${esc(h.who)}</strong> ${esc(h.what)}</p><time>${when(h.at)}</time></div>`).join("") || '<p class="muted">Nothing recorded yet.</p>'}`;
     } catch (err) {
       $("detail").close();
       toast(err.message);
@@ -77,7 +78,25 @@
     }
     if (b.dataset.student) openStudent(b.dataset.student);
   });
-  $("detail").addEventListener("click", (e) => {
+  let mark = null;
+  $("detail").addEventListener("click", async (e) => {
+    const pick = e.target.closest("[data-mark]");
+    if (pick) {
+      mark = { level: Number(pick.dataset.mark), restore: Boolean(pick.dataset.restore) };
+      $("markBox").hidden = false;
+      $("markSave").textContent = `${mark.restore ? "Restore" : "Remove"} ${mark.level} Level paid mark`;
+      $("markReason").focus();
+    }
+    if (e.target.id === "markSave") {
+      try {
+        await api(`/api/finance/students/${encodeURIComponent(wanted)}/mark`, { method: "POST", body: JSON.stringify({ ...mark, reason: $("markReason").value, passcode: $("markPasscode").value }) });
+        toast("Record updated.");
+        openStudent(wanted);
+        window.loadOverview();
+      } catch (err) {
+        $("markError").textContent = err.message;
+      }
+    }
     const claim = e.target.closest("[data-claim]");
     if (claim) openClaim(claim.dataset.claim);
   });

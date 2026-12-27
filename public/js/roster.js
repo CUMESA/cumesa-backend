@@ -22,6 +22,7 @@
     });
   }
 
+  window.parseStudents = parse;
   let rows = [];
   const send = (apply) => api("/api/finance/roster/import", { method: "POST", body: JSON.stringify({ rows, apply }) });
   $("rosterFile").onchange = () => { $("rosterAdd").disabled = true; $("rosterResult").textContent = ""; };
@@ -44,6 +45,7 @@
     try {
       const data = await send(true);
       $("rosterAdd").disabled = true;
+      if (data.added) $("rosterFile").value = "";
       $("rosterResult").textContent = data.added ? `${data.added} student(s) added.` : "Check the file again.";
       window.loadOverview?.();
     } catch (err) {
@@ -59,6 +61,7 @@
     try {
       const data = await api("/api/finance/roster/level", { method: "POST", body: JSON.stringify({ ...body, apply: Boolean(pending) }) });
       $("moveResult").textContent = `${data.name}: ${data.from} Level → ${data.to} Level${pending ? " — saved." : ". Press Confirm if this is right."}`;
+      if (pending) ["moveReg", "moveReason"].forEach((id) => ($(id).value = ""));
       pending = pending ? null : body;
       $("moveButton").textContent = pending ? "Confirm change" : "Check student";
       window.loadOverview?.();

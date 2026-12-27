@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CUMESA Budgets</title>
+<link rel="icon" href="favicon-finance.svg">
+<link rel="stylesheet" href="css/ui.css">
+<style>
+main.solo{margin:0 auto;max-width:880px;padding:20px}header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:20px}header h1{margin-right:auto}
+.item-row{display:grid;grid-template-columns:1fr 80px 120px auto;gap:8px;margin-bottom:8px}.card{border-bottom:1px solid var(--line);padding:14px 0}.card summary{cursor:pointer;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.card>*+*{margin-top:10px}
+#list form{display:grid;gap:4px;max-width:420px;margin-top:12px;justify-items:start}#list form label{width:100%;margin-bottom:6px}.step{border-bottom:1px solid var(--line);padding:10px 0;max-width:420px}.step summary{cursor:pointer;font-weight:600;color:var(--blue)}summary::before{content:"▸";margin-right:8px;color:var(--blue)}details[open]>summary::before{content:"▾"}.card>summary{justify-content:flex-start}.card>summary .badge{margin-left:auto}
+.shut{display:block;margin:12px 0 4px auto}.step[open]{background:var(--soft);padding:12px;margin:8px 0}#print{display:none}@media(max-width:600px){.item-row{grid-template-columns:1fr 1fr}}
+@media print{main,dialog,#toast,#notes{display:none!important}#print{display:block;color:#000;background:#fff;padding:20px}#print img{width:70px}}
+</style>
+<script>try{const t=localStorage.getItem("theme");document.documentElement.dataset.theme=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme:dark)").matches)?"dark":"light"}catch{}</script>
+</head>
+<body>
+<main class="solo">
+  <header><img src="cumesa-logo.png" alt="" width="44"><h1>Budgets</h1><button id="bell" aria-label="Notifications">🔔</button><a href="finance.html" id="back" hidden>Back to Finance</a><button id="tourButton">Tour</button><button id="out">Sign out</button></header>
+  <p id="who" class="muted"></p>
+  <form class="box" id="passwordForm" hidden><h2>Set or reset your password</h2><input id="email" type="email" placeholder="Your email" aria-label="Your email" required><div><button type="button" id="sendCode">Email me a code</button></div><input id="code" placeholder="6-digit code" aria-label="Code" required><input id="password" type="password" placeholder="New password (10 characters or more)" aria-label="New password" minlength="10" required><div><button class="primary">Save password</button></div><a href="finance.html">Back to sign in</a></form>
+  <form class="box" id="budgetForm" hidden><h2 id="formTitle">New budget</h2>
+    <label>Activity or purpose<input id="activity" required></label><label>Justification<textarea id="justification" rows="3" required></textarea></label><label>Proposed date<input id="date" type="date" required></label>
+    <p>Items: description, quantity, unit cost (₦)</p><div id="items"></div><div><button type="button" id="addItem">Add item</button></div><p><strong id="total"></strong></p>
+    <div class="row"><button type="button" id="clearBudget">Clear</button><button class="primary">Submit budget</button></div></form>
+  <div id="totals"></div>
+  <div id="list"></div>
+  <details class="box" id="accountsBox" hidden><summary><strong>Executive accounts</strong></summary><p class="muted">Changing an email hands the account to a new person, who sets their own password.</p><div id="accounts"></div></details>
+</main>
+<div id="print"></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="js/loader.js"></script>
+<script src="js/notify.js"></script>
+<script src="js/tour.js"></script>
+<script src="js/budgets.js"></script>
+</body>
+</html>

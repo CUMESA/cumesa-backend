@@ -26,7 +26,7 @@
       const r = await api("/api/finance/session/start", { method: "POST", body: JSON.stringify(body) });
       const lines = [...Object.entries(r.moving).map(([l, n]) => `${n} move from ${l} to ${Number(l) + 100} Level`), `${r.graduating} graduate`, `${r.held} stay at their level`];
       $("sessionResult").innerHTML = `${r.applied ? `<strong>${esc(r.label)} has started.</strong>` : "Nothing has changed yet:"}<br>${lines.join("<br>")}`;
-      if (r.applied) { reset(); $("sessionPasscode").value = ""; load(); window.loadOverview?.(); }
+      if (r.applied) { ["sessionName", "heldList"].forEach((id) => ($(id).value = "")); reset(); $("sessionPasscode").value = ""; load(); window.loadOverview?.(); }
       else { previewed = true; $("confirmBox").hidden = false; $("sessionButton").textContent = "Start session"; }
     } catch (err) {
       $("sessionResult").textContent = err.message;

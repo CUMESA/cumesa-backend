@@ -71,3 +71,9 @@ dl{display:grid;grid-template-columns:110px 1fr;margin:18px 0}dt,dd{margin:0;pad
 .loading::before{content:"";display:inline-block;width:16px;height:16px;margin-right:10px;vertical-align:-3px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--blue);animation:turn .7s linear infinite}@keyframes turn{to{transform:rotate(360deg)}}
 .settings{max-width:640px;border-top:1px solid var(--text)}.setting{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:18px 0;border-bottom:1px solid var(--line)}.setting h2{font-size:17px}
 #studentTabs{margin-bottom:22px;max-width:680px}
+.credit{font-size:11px;color:var(--muted);opacity:.8;text-align:center;padding:28px 16px 8px;line-height:1.6}.login .credit{grid-column:1/-1;color:#ffffffa6;padding:0;position:relative;z-index:1}
+.help{margin-top:18px;font-size:13px;color:var(--muted)}.help a{color:var(--blue)}.clear{justify-self:start;border:0;padding:4px 0;background:none;color:var(--muted);text-decoration:underline}
+.event{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line);max-width:860px}.event time{color:var(--muted);font-size:12px;white-space:nowrap}
+.due{display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.due>:nth-child(even){justify-self:end}.due small{color:var(--muted)}.due button{padding:3px 0;border:0;background:none;color:var(--bad);font-size:12px;text-decoration:underline}
+dialog.drawer h3{padding-top:14px;border-top:2px solid var(--line)}dialog.drawer .person-row{padding:12px 0}dialog.drawer .event{display:block}
+@media(max-width:760px){dialog.drawer{padding:20px 18px}.event{display:block}}

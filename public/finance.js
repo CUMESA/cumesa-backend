@@ -50,9 +50,9 @@ function toast(message) {
 
 function go(name) {
   if ($("detail").open) $("detail").close();
-  ["claims", "recon", "overview", "students", "settings"].forEach((p) => ($(p).hidden = p !== name));
+  ["claims", "recon", "overview", "students", "history", "settings"].forEach((p) => ($(p).hidden = p !== name));
   $("search").hidden = name !== "claims";
-  $("title").textContent = { claims: "Payment claims", recon: "Reconciliation", students: "Students", settings: "Settings", overview: "Payment overview" }[name];
+  $("title").textContent = { claims: "Payment claims", recon: "Reconciliation", students: "Students", history: "History", settings: "Settings", overview: "Payment overview" }[name];
   document.querySelectorAll("[data-page]").forEach((b) => b.classList.toggle("on", b.dataset.page === name));
 }
 
@@ -101,8 +101,12 @@ async function load(quiet) {
 
 // New claims show under the bell
 function feed() {
-  Notify.set("finance", claims.filter((c) => state(c) === "pending").map((c) => ({ id: `claim${c.id}`, title: "New payment claim", text: `${c.student_name} · ${naira(c.amount)}`, time: c.created_at,
-    open: () => { go("claims"); openClaim(String(c.id)); } })));
+  api("/api/budgets").then(({ budgets }) => Notify.set("finance-budgets-all", [
+    ...claims.filter((c) => state(c) === "pending").map((c) => ({ id: `claim${c.id}`, title: "New payment claim", text: `${c.student_name} · ${naira(c.amount)}`, time: c.created_at, open: () => { go("claims"); openClaim(String(c.id)); } })),
+    ...budgets.filter((b) => (b.status === "submitted" && !b.events.some((e) => e.action === "approved" && e.role === "fin" && e.version === b.version)) || b.expenses.some((x) => !x.confirmed))
+      .map((b) => ({ id: `budget${b.id}:${b.version}:${b.expenses.length}`, title: b.status === "submitted" ? "Budget waiting for you" : "Receipt to confirm", text: `${b.position} · ${b.activity}`, time: b.updated_at, open: () => (location.href = "budgets.html") })),
+  ])).catch(() => Notify.set("finance-budgets-all", claims.filter((c) => state(c) === "pending").map((c) => ({ id: `claim${c.id}`, title: "New payment claim", text: `${c.student_name} · ${naira(c.amount)}`, time: c.created_at,
+    open: () => { go("claims"); openClaim(String(c.id)); } }))));
 }
 $("studentTabs").addEventListener("click", (e) => {
   const panel = e.target.dataset.panel;
@@ -205,6 +209,7 @@ async function reconcile(apply) {
     $("apply").disabled = apply || !s.ready_or_approved;
     $("results").innerHTML = `<table><thead><tr><th>Row</th><th>Reference</th><th>Bank amount</th><th>Outcome</th></tr></thead><tbody>${(data.results || []).map((r) => `<tr><td>${esc(r.row)}</td><td>${esc(r.payment_ref)}</td><td>${r.amount != null ? naira(r.amount) : "—"}</td><td>${esc(String(r.outcome).replace(/_/g, " "))}</td></tr>`).join("")}</tbody></table>`;
     if (apply) {
+      $("csv").value = "";
       toast(`Reconciled ${data.approved_count || 0} claim(s).`);
       load();
     }
@@ -246,6 +251,7 @@ $("resetForm").addEventListener("submit", async (e) => {
   const reg_no = $("resetReg").value.trim();
   try {
     const data = await api(reset ? "/api/finance/students/reset" : "/api/finance/codes", { method: "POST", body: JSON.stringify({ reg_no }) });
+    $("resetReg").value = "";
     $("oneCode").textContent = `${reg_no}: activation code ${reset ? data.code : data.codes[0].code}. It is only shown once.`;
   } catch (err) {
     $("oneCode").textContent = err.message;
@@ -298,6 +304,7 @@ $("loginForm").addEventListener("submit", async (e) => {
   $("loginError").textContent = "";
   try {
     const data = await withLoader("Opening the books…", api("/api/finance/auth/login", { method: "POST", body: JSON.stringify({ username: $("username").value.trim(), passcode: $("passcode").value }) }));
+    if (data.budget) return (location.href = "budgets.html");
     show(true, data.officer);
     load();
   } catch (err) {

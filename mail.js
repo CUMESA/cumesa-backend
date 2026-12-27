@@ -86,9 +86,9 @@ async function flush(pool, envUser, envPasscode) {
 }
 
 const sends = new Map();
-async function sendCode(pool, key, ip, to) {
+export async function sendCode(pool, key, ip, to) {
   const recent = (sends.get(ip) || []).filter((t) => t > Date.now() - 3600000);
-  if (recent.length >= 10) return false;
+  if (recent.length >= 150) return false;
   const code = String(crypto.randomInt(100000, 1000000));
   // One code every two minutes per account
   const saved = await pool.query(`INSERT INTO password_resets (key, code_hash) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET code_hash = $2, attempts = 0, created_at = NOW()
@@ -99,7 +99,7 @@ async function sendCode(pool, key, ip, to) {
 }
 
 // Five guesses per code, then it is useless
-async function useCode(pool, key, code) {
+export async function useCode(pool, key, code) {
   const row = (await pool.query("UPDATE password_resets SET attempts = attempts + 1 WHERE key = $1 AND attempts < 5 AND created_at > NOW() - INTERVAL '15 minutes' RETURNING code_hash", [key])).rows[0];
   if (!row || hash(String(code || "").trim(), row.code_hash.split("$")[1]) !== row.code_hash) return false;
   await pool.query("DELETE FROM password_resets WHERE key = $1", [key]);

@@ -13,6 +13,9 @@ import { registerMail, financeAddress } from "./mail.js";
 import { registerOverview } from "./overview.js";
 import { registerRoster } from "./roster.js";
 import { registerSessions } from "./sessions.js";
+import { registerCorrections } from "./corrections.js";
+import { registerHistory } from "./history.js";
+import { registerBudgets } from "./budgets.js";
 import { registerAssistance, restricted, findApproval, useApproval } from "./assistance.js";
 
 const { Pool } = pg;
@@ -123,6 +126,19 @@ registerAccounts(app, {
     setSessionCookie(req, res, STUDENT_COOKIE, signToken({ role: "student", studentId, v, exp: Date.now() + SESSION_TTL_MS }, SESSION_SECRET)),
 });
 registerSessions(app, { pool, requireFinanceAuth, envUser: FINANCE_USER, envPasscode: FINANCE_PASSCODE });
+registerCorrections(app, { pool, requireFinanceAuth, envUser: FINANCE_USER, envPasscode: FINANCE_PASSCODE });
+registerHistory(app, { pool, requireFinanceAuth });
+const budgetSignIn = registerBudgets(app, {
+  pool, requireFinanceAuth,
+  session: {
+    read: (req) => verifyToken(parseCookies(req).cumesa_budget, FINANCE_SESSION_SECRET + "budget"),
+    start: (req, res, data) => {
+      clearSessionCookie(req, res, FINANCE_COOKIE);
+      setSessionCookie(req, res, "cumesa_budget", signToken({ ...data, exp: Date.now() + SESSION_TTL_MS }, FINANCE_SESSION_SECRET + "budget"));
+    },
+    end: (req, res) => clearSessionCookie(req, res, "cumesa_budget"),
+  },
+});
 registerRoster(app, { pool, requireFinanceAuth });
 registerOverview(app, { pool, requireFinanceAuth });
 registerAssistance(app, { pool, requireStudentAuth, requireFinanceAuth, getStudentRecord });
@@ -995,6 +1011,7 @@ app.post(
 
 function startFinanceSession(req, res, login) {
   const token = signToken({ role: "finance", actor: login.username, v: login.stamp, exp: Date.now() + SESSION_TTL_MS }, FINANCE_SESSION_SECRET);
+  clearSessionCookie(req, res, "cumesa_budget");
   setSessionCookie(req, res, FINANCE_COOKIE, token);
   res.json({ officer: { username: login.username } });
 }
@@ -1004,7 +1021,10 @@ app.post("/api/finance/auth/login", async (req, res) => {
     const login = await financeLogin(pool, FINANCE_USER, FINANCE_PASSCODE);
     if (!login.configured || !FINANCE_SESSION_SECRET) return res.status(503).json({ error: "Finance credentials are not configured." });
     if (!login.matches(String(req.body?.username || "").trim(), String(req.body?.passcode || "")))
+    {
+      if (await budgetSignIn(req, res)) return;
       return res.status(401).json({ error: "Invalid finance credentials." });
+    }
     startFinanceSession(req, res, login);
   } catch (err) {
     console.error("Finance login error:", err.message);

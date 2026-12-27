@@ -12,10 +12,13 @@ window.TOUR = [
   ["Overview", "overview", "#ovTop", "Payment overview", "The share of active students who have paid this session’s due for their level.", { tryIt: [["Paid", "An approved claim, or marked paid in earlier records."], ["Awaiting confirmation", "A claim or an old record still needs checking."], ["Unpaid", "No approved payment or open claim. A reversed payment counts here."]] }],
   ["Overview", "overview", "#ovLevels", "Level by level", "Select a level to list its students. Then search by name or reg number, or filter by status."],
   ["Overview", "overview", "#ovList", "Student records", "Select a student to see every level’s due, their claims and what was decided."],
+  ["Budgets", "settings", 'a[href="budgets.html"]', "Budgets", "Approve executives’ budgets and manage their accounts. It opens on its own page."],
+  ["History", "history", "#historyList", "History", "Who did what, and when. Search by name or reference, or filter by type. On a phone, open it from Settings."],
   ["Settings", "settings", "#settings", "Make it yours", "Change your login and alert email, pick a theme or replay this tour. Forgot your passcode? Use the link on the sign-in page."],
   ["Students", "students", "#studentTabs", "Access codes", "A student needs a code to create a password. Download a level’s codes for the course rep, or issue one below. A forgotten password is reset here too.", { click: "[data-panel=codes]" }],
   ["Students", "students", "#studentTabs", "Add new students", "Fill in the template and upload it. Nothing is added until every row is correct.", { click: "[data-panel=add]" }],
   ["Students", "students", "#studentTabs", "Correct a level", "For a late result such as probation, move the student to the right level.", { click: "[data-panel=level]" }],
   ["Students", "students", "#studentTabs", "Start a new session", "Once a year: enter the session and new amounts, list anyone not moving up, preview, then confirm with your passcode. It can be undone until the first new claim. The rules for paying again are here too.", { click: "[data-panel=session]" }],
+  ["Students", "students", "#studentTabs", "Check a class list", "Upload a correct list to spot missing students, wrong levels and wrong details. Tick what to fix. A wrong “paid” mark from earlier records can be removed from the student’s record in Overview.", { click: "[data-panel=check]" }],
   ["Done", "claims", null, "You’re ready", "Remember: check the bank first, give reasons when rejecting, and never share your passcode. Every decision is recorded."],
 ];

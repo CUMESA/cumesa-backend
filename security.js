@@ -3,12 +3,12 @@ import crypto from "crypto";
 const WINDOW = 15 * 60000;
 const tries = new Map();
 
-// 5 failures per name, or 30 per network, pause sign-in for 15 minutes. Counted on arrival so parallel guesses can't slip through.
+// 5 failures per name, or 300 per network (students share campus Wi-Fi), pause sign-in for 15 minutes. Counted on arrival so parallel guesses can't slip through.
 export function limitAttempts(req, res, next) {
   const now = Date.now();
   if (tries.size > 5000) for (const [k, v] of tries) if (v.until < now) tries.delete(k);
   const name = String(req.body?.username || req.body?.reg_no || req.financeSession?.actor || req.studentSession?.studentId || "").trim().toLowerCase().slice(0, 80);
-  const keys = [[`${req.ip}|${name}`, 5], [req.ip, 30]].map(([key, max]) => {
+  const keys = [[`${req.ip}|${name}`, 5], [req.ip, 300]].map(([key, max]) => {
     let entry = tries.get(key);
     if (!entry || entry.until < now) tries.set(key, (entry = { count: 0, until: now + WINDOW }));
     return { key, max, entry };

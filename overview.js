@@ -1,4 +1,6 @@
 // Read-only views over the existing student, due and claim records. Nothing is copied or stored.
+import { readHistory } from "./history.js";
+
 const state = (r) => (r.verified || r.online || ["paid", "verified"].includes(r.listed) ? "paid" : r.pending || r.listed === "pending_confirmation" ? "awaiting" : "unpaid");
 
 export function registerOverview(app, { pool, requireFinanceAuth }) {
@@ -36,12 +38,14 @@ export function registerOverview(app, { pool, requireFinanceAuth }) {
     const dues = (await pool.query(`SELECT c.due_level AS level, c.amount_ngn AS amount, c.session_label AS session, LOWER(l.status) AS listed
       FROM student_amounts c LEFT JOIN student_level_dues l ON UPPER(l.reg_no) = UPPER($2) AND l.due_level = c.due_level
       WHERE c.student_id = $1 ORDER BY c.due_level DESC`, [student.id, student.reg_no])).rows;
-    const history = (await pool.query(`SELECT action, actor_id, created_at FROM audit_logs WHERE target_type = 'payment_claim' AND target_id = ANY($1) ORDER BY created_at DESC`,
-      [claims.map((c) => String(c.id))])).rows;
-    res.json({ student, claims, history, dues: dues.map((d) => {
+    const history = (await pool.query(`SELECT action, actor_id, target_id, created_at FROM audit_logs WHERE (target_type = 'payment_claim' AND target_id = ANY($1))
+      OR (target_type = 'student' AND split_part(target_id, ':', 1) = $2) ORDER BY id DESC`, [claims.map((c) => String(c.id)), String(student.id)])).rows;
+    const events = await readHistory(pool, "((a.target_type = 'payment_claim' AND a.target_id = ANY($1)) OR (a.target_type IN ('student', 'student_account') AND split_part(a.target_id, ':', 1) = $2))", [claims.map((c) => String(c.id)), String(student.id)]);
+    res.json({ student, claims, events, dues: dues.map((d) => {
       const own = claims.filter((c) => c.level === d.level);
       const verified = own.some((c) => c.status === "verified");
-      return { level: d.level, amount: d.amount, session: d.session, status: state({ verified, pending: own.some((c) => c.status === "pending"), listed: d.listed }), earlier: !verified && ["paid", "verified"].includes(d.listed) };
+      const removed = history.find((h) => h.target_id === `${student.id}:${d.level}`)?.action === "roster_paid_removed";
+      return { removed, level: d.level, amount: d.amount, session: d.session, status: state({ verified, pending: own.some((c) => c.status === "pending"), listed: d.listed }), earlier: !verified && ["paid", "verified"].includes(d.listed) };
     }) });
   }));
 }

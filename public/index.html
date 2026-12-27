@@ -29,8 +29,10 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
     <label>Matriculation number<input id="matricNo" placeholder="Optional for 100 Level"></label>
     <button id="loginBtn" class="primary">Sign in</button>
     <p id="loginError" class="err" role="alert"></p>
+    <p class="help"><strong>Need help?</strong><br><span data-contact></span></p>
   </form>
   </div>
+  <p class="credit">Built and developed by Durojaiye Bryan and Ande Israel<br>2026/2027</p>
 </section>
 
 <div id="app" hidden>
@@ -62,9 +64,11 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
   <section id="settings" class="page" hidden>
       <div class="box"><h2>Appearance</h2><div class="seg"><button data-set="light">Light</button><button data-set="dark">Dark</button><button data-set="system">System</button></div></div>
       <div class="box"><h2>Password</h2><p class="muted">You’ll need your current password.</p><div><button type="button" id="changePassword">Change password</button></div></div>
+      <div class="box"><h2>Contact Finance</h2><p class="muted">For payment or portal problems.</p><p data-contact></p></div>
       <div class="box"><h2>Help</h2><p class="muted">A guided walk through the whole portal.</p><div><button type="button" id="replay" class="primary">Take the tour</button></div></div>
       <div class="box"><div><button type="button" class="danger" data-logout>Sign out</button></div></div>
     </section>
+    <p class="credit">Built and developed by Durojaiye Bryan and Ande Israel<br>2026/2027</p>
   </main>
   <nav class="bottom">
     <button class="nav" data-page="dues"><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a8,8,0,0,1-8,8H128a8,8,0,0,1,0-16h88A8,8,0,0,1,224,128ZM128,72h88a8,8,0,0,0,0-16H128a8,8,0,0,0,0,16Zm88,112H128a8,8,0,0,0,0,16h88a8,8,0,0,0,0-16ZM82.34,42.34,56,68.69,45.66,58.34A8,8,0,0,0,34.34,69.66l16,16a8,8,0,0,0,11.32,0l32-32A8,8,0,0,0,82.34,42.34Zm0,64L56,132.69,45.66,122.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32,0l32-32a8,8,0,0,0-11.32-11.32Zm0,64L56,196.69,45.66,186.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32,0l32-32a8,8,0,0,0-11.32-11.32Z"/></svg>Dues</button>
@@ -152,5 +156,6 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
 <script src="js/tour.js"></script>
 <script src="js/tour-student.js"></script>
 <script src="portal.js"></script>
+<script src="js/extras.js"></script>
 </body>
 </html>

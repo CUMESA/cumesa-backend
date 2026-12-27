@@ -24,14 +24,16 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
   <div class="enter">
   <div><h1>Welcome back</h1><p class="muted">Sign in to the finance office.</p></div>
   <form id="loginForm" method="post" action="#">
-    <label>Username<input id="username" autocomplete="username" required></label>
+    <label>Username or email<input id="username" autocomplete="username" required></label>
     <label>Passcode<input id="passcode" type="password" autocomplete="current-password" required></label>
     <label class="peek"><input type="checkbox" onchange="passcode.type=this.checked?'text':'password'">Show passcode</label>
     <button class="primary">Sign in</button>
     <p id="loginError" class="err" role="alert"></p>
+    <p style="margin-top:10px;text-align:center"><a href="budgets.html">Executive? Set or reset your password</a></p>
     <p style="margin-top:14px;text-align:center"><button type="button" id="forgot">Forgot passcode?</button></p>
   </form>
   </div>
+  <p class="credit">Built and developed by Durojaiye Bryan and Ande Israel<br>2026/2027</p>
 </section>
 
 <div id="app" hidden>
@@ -41,6 +43,8 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
     <button class="nav" data-page="recon"><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,181.66l-32,32a8,8,0,0,1-11.32-11.32L188.69,184H48a8,8,0,0,1,0-16H188.69l-18.35-18.34a8,8,0,0,1,11.32-11.32l32,32A8,8,0,0,1,213.66,181.66Zm-139.32-64a8,8,0,0,0,11.32-11.32L67.31,88H208a8,8,0,0,0,0-16H67.31L85.66,53.66A8,8,0,0,0,74.34,42.34l-32,32a8,8,0,0,0,0,11.32Z"/></svg>Reconciliation</button>
     <button class="nav" data-page="overview"><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="M117.25,157.92a60,60,0,1,0-66.5,0A95.83,95.83,0,0,0,3.53,195.63a8,8,0,1,0,13.4,8.74,80,80,0,0,1,134.14,0,8,8,0,0,0,13.4-8.74A95.83,95.83,0,0,0,117.25,157.92ZM40,108a44,44,0,1,1,44,44A44.05,44.05,0,0,1,40,108Zm210.14,98.7a8,8,0,0,1-11.07-2.33A79.83,79.83,0,0,0,172,168a8,8,0,0,1,0-16,44,44,0,1,0-16.34-84.87,8,8,0,1,1-5.94-14.85,60,60,0,0,1,55.53,105.64,95.83,95.83,0,0,1,47.22,37.71A8,8,0,0,1,250.14,206.7Z"/></svg>Overview</button>
     <button class="nav" data-page="students"><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="M226.53,56.41l-96-32a8,8,0,0,0-5.06,0l-96,32A8,8,0,0,0,24,64v80a8,8,0,0,0,16,0V75.1L73.59,86.29a64,64,0,0,0,20.65,88.05c-18,7.06-33.56,19.83-44.94,37.29a8,8,0,1,0,13.4,8.74C77.77,197.25,101.57,184,128,184s50.23,13.25,65.3,36.37a8,8,0,0,0,13.4-8.74c-11.38-17.46-27-30.23-44.94-37.29a64,64,0,0,0,20.65-88l44.12-14.7a8,8,0,0,0,0-15.18ZM176,120A48,48,0,1,1,89.35,91.55l36.12,12a8,8,0,0,0,5.06,0l36.12-12A47.89,47.89,0,0,1,176,120ZM128,87.57,57.3,64,128,40.43,198.7,64Z"/></svg>Students</button>
+    <a class="nav" href="budgets.html"><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="M72,104a8,8,0,0,1,8-8h96a8,8,0,0,1,0,16H80A8,8,0,0,1,72,104Zm8,40h96a8,8,0,0,0,0-16H80a8,8,0,0,0,0,16ZM232,56V208a8,8,0,0,1-11.58,7.15L192,200.94l-28.42,14.21a8,8,0,0,1-7.16,0L128,200.94,99.58,215.15a8,8,0,0,1-7.16,0L64,200.94,35.58,215.15A8,8,0,0,1,24,208V56A16,16,0,0,1,40,40H216A16,16,0,0,1,232,56Zm-16,0H40V195.06l20.42-10.22a8,8,0,0,1,7.16,0L96,199.06l28.42-14.22a8,8,0,0,1,7.16,0L160,199.06l28.42-14.22a8,8,0,0,1,7.16,0L216,195.06Z"/></svg>Budgets</a>
+    <button class="nav" data-page="history"><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="M136,80v43.47l36.12,21.67a8,8,0,0,1-8.24,13.72l-40-24A8,8,0,0,1,120,128V80a8,8,0,0,1,16,0Zm-8-48A95.44,95.44,0,0,0,60.08,60.15C52.81,67.51,46.35,74.59,40,82V64a8,8,0,0,0-16,0v40a8,8,0,0,0,8,8H72a8,8,0,0,0,0-16H49c7.15-8.42,14.27-16.35,22.39-24.57a80,80,0,1,1,1.66,114.75,8,8,0,1,0-11,11.64A96,96,0,1,0,128,32Z"/></svg>History</button>
     <button class="nav" data-page="settings"><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm88-29.84q.06-2.16,0-4.32l14.92-18.64a8,8,0,0,0,1.48-7.06,107.21,107.21,0,0,0-10.88-26.25,8,8,0,0,0-6-3.93l-23.72-2.64q-1.48-1.56-3-3L186,40.54a8,8,0,0,0-3.94-6,107.71,107.71,0,0,0-26.25-10.87,8,8,0,0,0-7.06,1.49L130.16,40Q128,40,125.84,40L107.2,25.11a8,8,0,0,0-7.06-1.48A107.6,107.6,0,0,0,73.89,34.51a8,8,0,0,0-3.93,6L67.32,64.27q-1.56,1.49-3,3L40.54,70a8,8,0,0,0-6,3.94,107.71,107.71,0,0,0-10.87,26.25,8,8,0,0,0,1.49,7.06L40,125.84Q40,128,40,130.16L25.11,148.8a8,8,0,0,0-1.48,7.06,107.21,107.21,0,0,0,10.88,26.25,8,8,0,0,0,6,3.93l23.72,2.64q1.49,1.56,3,3L70,215.46a8,8,0,0,0,3.94,6,107.71,107.71,0,0,0,26.25,10.87,8,8,0,0,0,7.06-1.49L125.84,216q2.16.06,4.32,0l18.64,14.92a8,8,0,0,0,7.06,1.48,107.21,107.21,0,0,0,26.25-10.88,8,8,0,0,0,3.93-6l2.64-23.72q1.56-1.48,3-3L215.46,186a8,8,0,0,0,6-3.94,107.71,107.71,0,0,0,10.87-26.25,8,8,0,0,0-1.49-7.06Zm-16.1-6.5a73.93,73.93,0,0,1,0,8.68,8,8,0,0,0,1.74,5.48l14.19,17.73a91.57,91.57,0,0,1-6.23,15L187,173.11a8,8,0,0,0-5.1,2.64,74.11,74.11,0,0,1-6.14,6.14,8,8,0,0,0-2.64,5.1l-2.51,22.58a91.32,91.32,0,0,1-15,6.23l-17.74-14.19a8,8,0,0,0-5-1.75h-.48a73.93,73.93,0,0,1-8.68,0,8,8,0,0,0-5.48,1.74L100.45,215.8a91.57,91.57,0,0,1-15-6.23L82.89,187a8,8,0,0,0-2.64-5.1,74.11,74.11,0,0,1-6.14-6.14,8,8,0,0,0-5.1-2.64L46.43,170.6a91.32,91.32,0,0,1-6.23-15l14.19-17.74a8,8,0,0,0,1.74-5.48,73.93,73.93,0,0,1,0-8.68,8,8,0,0,0-1.74-5.48L40.2,100.45a91.57,91.57,0,0,1,6.23-15L69,82.89a8,8,0,0,0,5.1-2.64,74.11,74.11,0,0,1,6.14-6.14A8,8,0,0,0,82.89,69L85.4,46.43a91.32,91.32,0,0,1,15-6.23l17.74,14.19a8,8,0,0,0,5.48,1.74,73.93,73.93,0,0,1,8.68,0,8,8,0,0,0,5.48-1.74L155.55,40.2a91.57,91.57,0,0,1,15,6.23L173.11,69a8,8,0,0,0,2.64,5.1,74.11,74.11,0,0,1,6.14,6.14,8,8,0,0,0,5.1,2.64l22.58,2.51a91.32,91.32,0,0,1,6.23,15l-14.19,17.74A8,8,0,0,0,199.87,123.66Z"/></svg>Settings</button>
     <button class="nav" data-logout><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="M120,216a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V40a8,8,0,0,1,8-8h64a8,8,0,0,1,0,16H56V208h56A8,8,0,0,1,120,216Zm109.66-93.66-40-40a8,8,0,0,0-11.32,11.32L204.69,120H112a8,8,0,0,0,0,16h92.69l-26.35,26.34a8,8,0,0,0,11.32,11.32l40-40A8,8,0,0,0,229.66,122.34Z"/></svg>Sign out</button>
   </nav>
@@ -82,7 +86,7 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
       <div id="ovList"></div><div class="pager"><span id="ovCount" class="muted"></span><button id="ovPrev">Previous</button><button id="ovNext">Next</button></div>
     </section>
     <section id="students" class="page" hidden>
-      <div class="seg" id="studentTabs"><button data-panel="codes" class="on">Access codes</button><button data-panel="add">Add students</button><button data-panel="level">Change level</button><button data-panel="session">New session</button></div>
+      <div class="seg" id="studentTabs"><button data-panel="codes" class="on">Access codes</button><button data-panel="add">Add students</button><button data-panel="level">Change level</button><button data-panel="session">New session</button><button data-panel="check">Check class list</button></div>
       <div data-show="codes"><form id="codesForm" class="box"><h2>Activation codes for a level</h2><p class="muted">Downloads a spreadsheet of codes for students who haven’t signed up. Creating a new list cancels the old codes for that level. Give each course rep only their level.</p><select id="codeLevel" aria-label="Level"><option value="100">100 Level</option><option value="200">200 Level</option><option value="300">300 Level</option><option value="400">400 Level</option><option value="500">500 Level</option></select><div><button class="primary">Download codes</button></div></form><form id="resetForm" class="box"><h2>One student</h2><p class="muted">For a lost code or password. Confirm who you’re speaking to first.</p><input id="resetReg" placeholder="Registration number" aria-label="Registration number" required><div><button name="what" value="code">New code</button> <button name="what" value="reset">Reset password</button></div><p id="oneCode" role="status"></p></form></div>
       <div data-show="add" hidden><div class="box"><h2>Add new students</h2>
         <p class="muted">1. Download the template. 2. Open it in Excel or Google Sheets and fill one student per row, leaving the first row as it is. 3. Save as CSV. 4. Check the file, then add.</p>
@@ -102,17 +106,28 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
         <div class="box" id="undoBox" hidden><h2>Undo</h2><p class="muted" id="undoText"></p><input id="undoPasscode" type="password" placeholder="Your passcode" aria-label="Your passcode"><div><button type="button" class="danger" id="undoButton">Undo new session</button></div></div>
         <div class="box"><h2>Paying again</h2><label class="peek"><input type="checkbox" data-rule="repeaters">Repeating students pay again</label><label class="peek"><input type="checkbox" data-rule="extra">Extra-year students pay again</label><p class="muted">Applies when a session starts or someone is moved back.</p></div>
       </div>
+      <div data-show="check" hidden><div class="box"><h2>Check a class list</h2><p class="muted">Upload the correct list, using the student template. You’ll see every difference, and nothing changes until you tick it and apply. Only levels in your file are checked, so include each level in full.</p>
+        <div><button type="button" data-template="students">Download template</button></div><input id="compareFile" type="file" accept=".csv,text/csv" aria-label="Class list CSV">
+        <div><button type="button" id="compareCheck">Compare</button></div><div id="compareResult" role="status"></div><div><button type="button" class="primary" id="compareApply" hidden>Apply ticked changes</button></div></div></div>
       <div data-show="level" hidden><form class="box" id="moveForm"><h2>Correct a student’s level</h2><p class="muted">For a wrong level or a late probation result. They will see the dues for the new level.</p>
         <input id="moveReg" placeholder="Registration number" aria-label="Registration number" required><select id="moveLevel" aria-label="New level"><option value="100">100 Level</option><option value="200">200 Level</option><option value="300">300 Level</option><option value="400">400 Level</option><option value="500">500 Level</option></select><input id="moveReason" placeholder="Reason" aria-label="Reason" required>
         <div><button id="moveButton">Check student</button></div><p id="moveResult" role="status"></p></form>
       </div>
     </section>
+    <section id="history" class="page" hidden>
+      <div class="tools"><input id="historySearch" type="search" placeholder="Search a name, reference or action" aria-label="Search history" style="max-width:340px"><select id="historyGroup" aria-label="Type"><option value="">Everything</option><option value="claims">Claims</option><option value="students">Students</option><option value="budgets">Budgets</option><option value="settings">Settings and sessions</option></select></div>
+      <div id="historyList"></div>
+    </section>
     <section id="settings" class="page" hidden><div class="settings">
       <div class="setting"><div><h2>Login and email</h2><p class="muted">Username, passcode and alert address.</p></div><button type="button" data-change>Change</button></div>
       <div class="setting"><h2>Appearance</h2><div class="seg"><button data-set="light">Light</button><button data-set="dark">Dark</button><button data-set="system">System</button></div></div>
+      <form class="setting" id="contactForm"><div><h2>Contact shown to students</h2><p class="muted">Telegram username or phone number.</p></div><input id="contactValue" placeholder="@username" aria-label="Contact" style="max-width:220px"><button>Save</button></form>
+      <div class="setting"><h2>Budgets</h2><a href="budgets.html">Open budgets</a></div>
+      <div class="setting"><h2>History</h2><button type="button" data-page="history">Open history</button></div>
       <div class="setting"><div><h2>Guided tour</h2><p class="muted">Walk through the portal again.</p></div><button type="button" id="replay">Take the tour</button></div>
       <div class="setting"><h2>This session</h2><button type="button" class="danger" data-logout>Sign out</button></div>
     </div></section>
+    <p class="credit">Built and developed by Durojaiye Bryan and Ande Israel<br>2026/2027</p>
   </main>
   <nav class="bottom">
     <button class="nav" data-page="claims"><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a8,8,0,0,1-8,8H128a8,8,0,0,1,0-16h88A8,8,0,0,1,224,128ZM128,72h88a8,8,0,0,0,0-16H128a8,8,0,0,0,0,16Zm88,112H128a8,8,0,0,0,0,16h88a8,8,0,0,0,0-16ZM82.34,42.34,56,68.69,45.66,58.34A8,8,0,0,0,34.34,69.66l16,16a8,8,0,0,0,11.32,0l32-32A8,8,0,0,0,82.34,42.34Zm0,64L56,132.69,45.66,122.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32,0l32-32a8,8,0,0,0-11.32-11.32Zm0,64L56,196.69,45.66,186.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32,0l32-32a8,8,0,0,0-11.32-11.32Z"/></svg>Claims</button>
@@ -167,8 +182,10 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
 <script src="js/tour.js"></script>
 <script src="js/tour-finance.js"></script>
 <script src="finance.js"></script>
+<script src="js/extras.js"></script>
 <script src="js/overview.js"></script>
 <script src="js/roster.js"></script>
 <script src="js/sessions.js"></script>
+<script src="js/corrections.js"></script>
 </body>
 </html>
