@@ -64,7 +64,13 @@ function printBudget(b) {
 }
 
 async function accounts() {
-  $("accounts").innerHTML = (await api("/api/budgets/accounts")).accounts.map((a) => `<form class="card" data-position="${esc(a.position)}"><strong>${esc(a.position)}</strong> <span class="muted">${a.email ? (!a.active ? "Switched off" : a.ready ? "Active" : "Waiting for them to set a password") : "Not set up"}</span><input name="name" placeholder="Name" aria-label="Name" value="${esc(a.name)}" required><input name="email" type="email" placeholder="Email" aria-label="Email" value="${esc(a.email)}" required><label class="peek"><input type="checkbox" name="active" ${a.active === false ? "" : "checked"}>Access on</label><label class="peek"><input type="checkbox" name="reset">Reset password</label><button>Save</button></form>`).join("");
+  $("accounts").innerHTML = (await api("/api/budgets/accounts")).accounts.map((a) => {
+    const [state, tone] = !a.email ? ["Not set up", "empty-seat"] : !a.active ? ["Access off", "off"] : a.ready ? ["Active", "on"] : ["Invited", "wait"];
+    const initials = a.name ? a.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase() : "+";
+    return `<details class="seat ${tone}"><summary><i class="face">${esc(initials)}</i><span><small>${esc(a.position)}</small><strong>${esc(a.name || "Add someone")}</strong><em>${esc(a.email || "No account yet")}</em></span><b>${state}</b></summary>
+      <form data-position="${esc(a.position)}"><label>Name<input name="name" value="${esc(a.name)}" required></label><label>Email<input name="email" type="email" value="${esc(a.email)}" required></label>
+      <label class="peek"><input type="checkbox" name="active" ${a.active === false ? "" : "checked"}>Can sign in</label>${a.email ? '<label class="peek"><input type="checkbox" name="reset">Reset their password</label>' : ""}<button class="primary">${a.email ? "Save" : "Send invite"}</button></form></details>`;
+  }).join("");
 }
 
 document.addEventListener("click", async (e) => {
@@ -111,7 +117,7 @@ $("accounts").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = e.target;
   try {
-    await api("/api/budgets/accounts", { position: f.dataset.position, name: f.elements.name.value, email: f.elements.email.value, active: f.elements.active.checked, reset: f.elements.reset.checked });
+    await api("/api/budgets/accounts", { position: f.dataset.position, name: f.elements.name.value, email: f.elements.email.value, active: f.elements.active.checked, reset: Boolean(f.elements.namedItem("reset")?.checked) });
     toast("Saved.");
     accounts();
   } catch (err) {

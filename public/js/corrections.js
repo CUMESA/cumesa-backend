@@ -1,7 +1,7 @@
 (() => {
   const TITLES = { add: "Not in the portal: add them", level: "Different level: move them", details: "Different name or matric: update", return: "Back on the list: make active", left: "In the portal but not on your list: mark as left" };
   let rows = [];
-  const send = (apply) => api("/api/finance/roster/compare", { method: "POST", body: JSON.stringify({ rows, apply }) });
+  const send = (apply) => api("/api/finance/roster/compare", { method: "POST", body: JSON.stringify({ rows, apply, keep: $("compareKeep").checked }) });
   function show(data) {
     const groups = Object.entries(TITLES).map(([type, title]) => {
       const list = data.changes.filter((c) => c.type === type);

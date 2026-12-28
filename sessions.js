@@ -31,7 +31,7 @@ export async function holdBack(db, studentId, level) {
   const before = last?.snapshot.students.find((s) => s.id === studentId);
   if (!before || before.level !== level) return;
   const student = (await db.query("SELECT id, reg_no, current_level FROM students WHERE id = $1", [studentId])).rows[0];
-  await db.query("DELETE FROM frozen_dues WHERE student_id = $1", [studentId]);
+  await db.query("DELETE FROM frozen_dues WHERE student_id = $1 AND due_level <= $2", [studentId, level]);
   const old = last.snapshot.cohort.filter((c) => c.entry_level === level && c.due_level <= level);
   await insertRows(db, "frozen_dues", old.map((c) => ({ student_id: studentId, due_level: c.due_level, amount_ngn: c.amount_ngn, session_label: c.session_label, amount_words: c.amount_words })));
   const rules = await settings(db);

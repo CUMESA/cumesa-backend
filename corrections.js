@@ -1,5 +1,6 @@
 import { audit } from "./payments.js";
-import { holdBack } from "./sessions.js";
+import { moveLevel, followClass } from "./prices.js";
+import { openingRecords } from "./roster.js";
 import { limitAttempts, financeLogin } from "./security.js";
 
 const LEVELS = [100, 200, 300, 400, 500];
@@ -26,7 +27,7 @@ export function registerCorrections(app, { pool, requireFinanceAuth, envUser, en
   // Lists the differences; only the ticked ones (apply) are changed. Nobody is ever deleted.
   app.post("/api/finance/roster/compare", requireFinanceAuth, inTransaction(async (req, db) => {
     const rows = (Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 2000) : []).map((r) => ({
-      name: String(r.name || "").trim(), reg: up(r.reg_no), matric: up(r.matric_no) || null, level: Number(String(r.level || "").replace(/\s*level|l$/i, "")),
+      name: String(r.name || "").trim(), reg: up(r.reg_no), matric: up(r.matric_no) || null, level: Number(String(r.level || "").replace(/\s*level|l$/i, "")), paid: r.paid, classmates: r.classmates,
     }));
     if (!rows.length) throw refuse("The file has no students in it.");
     const students = (await db.query("SELECT id, reg_no, matric_no, full_name, current_level, status FROM students")).rows;
@@ -61,12 +62,15 @@ export function registerCorrections(app, { pool, requireFinanceAuth, envUser, en
     picked.sort((a, b) => (a.type === "level") - (b.type === "level"));
     for (const c of picked) {
       if (c.type === "add") await db.query("INSERT INTO students (full_name, reg_no, matric_no, current_level) VALUES ($1,$2,$3,$4)", [c.row.name, c.reg, c.row.matric, c.row.level]);
+      if (c.type === "add") {
+        await openingRecords(db, [c.row]);
+        await followClass(db, [c.row]);
+      }
       if (c.type === "details") await db.query("UPDATE students SET full_name = $2, matric_no = COALESCE($3, matric_no) WHERE id = $1", [c.id, c.row.name, c.row.matric]);
       if (c.type === "return") await db.query("UPDATE students SET status = 'active' WHERE id = $1", [c.id]);
       if (c.type === "left") await db.query("UPDATE students SET status = 'suspended' WHERE id = $1", [c.id]);
       if (c.type === "level") {
-        await db.query("UPDATE students SET current_level = $2 WHERE id = $1", [c.id, c.row.level]);
-        await holdBack(db, c.id, c.row.level);
+        await moveLevel(db, c.id, c.row.level, c.row.level < c.from && req.body?.keep !== false);
       }
       await audit(db, "finance", req.financeSession.actor, `roster_${c.type}`, c.id || c.reg, { change: c.text });
     }

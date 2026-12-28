@@ -90,8 +90,8 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
       <div data-show="codes"><form id="codesForm" class="box"><h2>Activation codes for a level</h2><p class="muted">Downloads a spreadsheet of codes for students who haven’t signed up. Creating a new list cancels the old codes for that level. Give each course rep only their level.</p><select id="codeLevel" aria-label="Level"><option value="100">100 Level</option><option value="200">200 Level</option><option value="300">300 Level</option><option value="400">400 Level</option><option value="500">500 Level</option></select><div><button class="primary">Download codes</button></div></form><form id="resetForm" class="box"><h2>One student</h2><p class="muted">For a lost code or password. Confirm who you’re speaking to first.</p><input id="resetReg" placeholder="Registration number" aria-label="Registration number" required><div><button name="what" value="code">New code</button> <button name="what" value="reset">Reset password</button></div><p id="oneCode" role="status"></p></form></div>
       <div data-show="add" hidden><div class="box"><h2>Add new students</h2>
         <p class="muted">1. Download the template. 2. Open it in Excel or Google Sheets and fill one student per row, leaving the first row as it is. 3. Save as CSV. 4. Check the file, then add.</p>
-        <div class="scroll"><table><thead><tr><th>full_name</th><th>reg_no</th><th>matric_no</th><th>level</th></tr></thead><tbody><tr><td>Surname Firstname</td><td>2600001</td><td></td><td>100</td></tr></tbody></table></div>
-        <p class="muted">The row above is only an example. Matric number can be empty for 100 Level only. Set the reg and matric columns to <b>Text</b> so the spreadsheet doesn’t change the numbers.</p>
+        <div class="scroll"><table><thead><tr><th>full_name</th><th>reg_no</th><th>matric_no</th><th>level</th><th>paid_levels</th><th>classmates_level</th></tr></thead><tbody><tr><td>Surname Firstname</td><td>2400001</td><td>24AB01</td><td>300</td><td>100 200</td><td></td></tr></tbody></table></div>
+        <p class="muted">The row above is only an example. Matric number can be empty for 100 Level only. In <b>paid_levels</b>, list the levels you know were paid; other earlier levels show as awaiting confirmation. Fill <b>classmates_level</b> only for someone repeating: the level their original classmates are now in. Set the reg and matric columns to <b>Text</b> so the spreadsheet doesn’t change the numbers.</p>
         <div><button type="button" data-template="students">Download template</button></div>
         <input id="rosterFile" type="file" accept=".csv,text/csv" aria-label="Student list CSV">
         <div class="row"><button type="button" id="rosterCheck">Check file</button><button type="button" id="rosterAdd" class="primary" disabled>Add students</button></div>
@@ -108,9 +108,9 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
       </div>
       <div data-show="check" hidden><div class="box"><h2>Check a class list</h2><p class="muted">Upload the correct list, using the student template. You’ll see every difference, and nothing changes until you tick it and apply. Only levels in your file are checked, so include each level in full.</p>
         <div><button type="button" data-template="students">Download template</button></div><input id="compareFile" type="file" accept=".csv,text/csv" aria-label="Class list CSV">
-        <div><button type="button" id="compareCheck">Compare</button></div><div id="compareResult" role="status"></div><div><button type="button" class="primary" id="compareApply" hidden>Apply ticked changes</button></div></div></div>
+        <div><button type="button" id="compareCheck">Compare</button></div><label class="peek"><input type="checkbox" id="compareKeep" checked>Students moving down are on probation: keep their own prices</label><div id="compareResult" role="status"></div><div><button type="button" class="primary" id="compareApply" hidden>Apply ticked changes</button></div></div></div>
       <div data-show="level" hidden><form class="box" id="moveForm"><h2>Correct a student’s level</h2><p class="muted">For a wrong level or a late probation result. They will see the dues for the new level.</p>
-        <input id="moveReg" placeholder="Registration number" aria-label="Registration number" required><select id="moveLevel" aria-label="New level"><option value="100">100 Level</option><option value="200">200 Level</option><option value="300">300 Level</option><option value="400">400 Level</option><option value="500">500 Level</option></select><input id="moveReason" placeholder="Reason" aria-label="Reason" required>
+        <input id="moveReg" placeholder="Registration number" aria-label="Registration number" required><select id="moveLevel" aria-label="New level"><option value="100">100 Level</option><option value="200">200 Level</option><option value="300">300 Level</option><option value="400">400 Level</option><option value="500">500 Level</option></select><label>Why are they moving?<select id="moveKind"><option value="keep">Probation or repeating: they keep their own class’s prices</option><option value="wrong">We recorded the level wrongly: use the new level’s prices</option></select></label><input id="moveReason" placeholder="Reason" aria-label="Reason" required>
         <div><button id="moveButton">Check student</button></div><p id="moveResult" role="status"></p></form>
       </div>
     </section>
@@ -187,5 +187,6 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>setTheme
 <script src="js/roster.js"></script>
 <script src="js/sessions.js"></script>
 <script src="js/corrections.js"></script>
+
 </body>
 </html>

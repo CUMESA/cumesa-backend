@@ -9,6 +9,7 @@ const TEXT = {
   roster_add: (d) => `added a student: ${d.m.change}`, roster_level: (d) => `changed a level: ${d.m.change}`, roster_details: (d) => `updated details: ${d.m.change}`,
   roster_return: (d) => d.m.change, roster_left: (d) => `marked as left: ${d.m.change}`,
   roster_paid_removed: (d) => `removed a paid mark for ${d.who} (${d.m.reason})`, roster_paid_restored: (d) => `restored a paid mark for ${d.who} (${d.m.reason})`,
+  roster_amount_changed: (d) => `set the ${d.m.due} Level due for ${d.m.entry} Level students to NGN ${d.m.amount}`,
   roster_setting_changed: (d) => (d.id === "finance_contact" ? "updated the contact shown to students" : "changed a paying-again rule"),
   budget_submitted: (d) => `submitted a budget for “${d.m.activity}” (${d.m.total})`, budget_revised: (d) => `revised the budget for “${d.m.activity}” (${d.m.total})`,
   budget_approved: (d) => `approved the budget for “${d.m.activity}” (${d.m.total})`, budget_returned: (d) => `asked for changes to “${d.m.activity}”`, budget_rejected: (d) => `rejected the budget for “${d.m.activity}”`,
