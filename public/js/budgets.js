@@ -157,7 +157,7 @@ $("tourButton").onclick = () => Tour.start(tour());
   await load();
   if (me.role === "fin") accounts();
   Tour.first(`tour:budgets:${me.position}`, tour());
-  setInterval(() => !document.hidden && !document.querySelector("details[open]") && load().catch(() => {}), 60000);
+  document.addEventListener("visibilitychange", () => !document.hidden && !document.querySelector("details[open]") && load().catch(() => {}));
 })();
 
 // Money after approval

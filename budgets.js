@@ -27,6 +27,7 @@ export function registerBudgets(app, { pool, requireFinanceAuth, session }) {
         const a = (await pool.query("SELECT * FROM budget_accounts WHERE id = $1 AND active", [s.id])).rows[0];
         if (a?.password_hash && stampOf(a.password_hash) === s.v) {
           req.who = { role: a.position === "President" ? "president" : "exec", position: a.position, name: a.name, email: a.email };
+          session.start(req, res, { id: a.id, v: s.v });
           return next();
         }
       }

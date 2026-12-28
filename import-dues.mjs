@@ -81,6 +81,9 @@ function detectFileLevel(fileName) {
 
 async function upsertStudent(client, { regNo, matricNo, fullName, program, currentLevel }) {
   const safeName = fullName || regNo;
+  const cleanReg = String(regNo || "").trim().toUpperCase();
+  const cleanMatric = matricNo ? String(matricNo).trim().toUpperCase() : null;
+
   const updated = await client.query(
     `
     UPDATE students
@@ -90,8 +93,9 @@ async function upsertStudent(client, { regNo, matricNo, fullName, program, curre
       program = COALESCE(NULLIF($4, ''), program),
       current_level = COALESCE($5, current_level)
     WHERE UPPER(TRIM(reg_no)) = UPPER(TRIM($1))
+       OR ($3::text IS NOT NULL AND UPPER(TRIM(matric_no)) = UPPER(TRIM($3)))
     `,
-    [regNo, safeName, matricNo || null, program || null, currentLevel]
+    [cleanReg, safeName, cleanMatric, program || null, currentLevel]
   );
 
   if (updated.rowCount === 0) {
@@ -99,8 +103,13 @@ async function upsertStudent(client, { regNo, matricNo, fullName, program, curre
       `
       INSERT INTO students (reg_no, full_name, matric_no, program, current_level)
       VALUES ($1, $2, $3, $4, $5)
+      ON CONFLICT (matric_no) DO UPDATE
+      SET
+        full_name = COALESCE(NULLIF(EXCLUDED.full_name, ''), students.full_name),
+        program = COALESCE(NULLIF(EXCLUDED.program, ''), students.program),
+        current_level = COALESCE(EXCLUDED.current_level, students.current_level)
       `,
-      [regNo, safeName, matricNo || null, program || null, currentLevel ?? 100]
+      [cleanReg, safeName, cleanMatric, program || null, currentLevel ?? 100]
     );
   }
 }
@@ -139,7 +148,7 @@ async function main() {
 
       const headers = rows[0].map((h) => h.trim().toLowerCase());
       const regIdx = headers.findIndex((h) =>
-        ["reg no", "reg_no", "regno", "registration number"].includes(h)
+        ["reg no", "reg. no", "reg.no", "reg_no", "regno", "registration number", "registration no"].includes(h)
       );
       if (regIdx === -1) {
         console.warn(`No REG NO column found in ${file}, skipping.`);
