@@ -27,7 +27,8 @@ export function registerMoney(app, { pool, signedIn, safely, refuse, account }) 
     if (action === "release") {
       await pool.query("INSERT INTO budget_releases (budget_id, released_on, approved_kobo, released_kobo) VALUES ($1,$2,$3,$4)", [b.id, date, amount, amount]);
       await pool.query("UPDATE budgets SET updated_at=NOW() WHERE id=$1", [b.id]);
-      sendMail((await account(b.position))?.email, "Budget funds released", `NGN ${(amount / 100).toLocaleString("en-NG")} was released for “${b.activity}”. Upload receipts as you spend it.`);
+      const owner = await account(b.position);
+      sendMail(owner?.email, "Funds have been received for your budget", `Dear ${owner?.name},\n\nFunds have been received for your budget. Kindly keep every receipt and upload it to the portal as you spend.\n\nActivity: ${b.activity}\nAmount received: NGN ${(amount / 100).toLocaleString("en-NG")}`);
     } else if (action === "close" || action === "reopen") await pool.query("UPDATE budgets SET closed=$2, updated_at=NOW() WHERE id=$1", [b.id, action === "close"]);
     else throw refuse("Unknown action.", 400);
     await note(req, b, action, action === "release" ? amount : 0);
@@ -49,7 +50,7 @@ export function registerMoney(app, { pool, signedIn, safely, refuse, account }) 
       [b.id, req.body.date, description, amount, key, req.who.role === "fin", req.who.name]);
     await pool.query("UPDATE budgets SET updated_at=NOW() WHERE id=$1", [b.id]);
     await note(req, b, "expense", amount);
-    if (req.who.role === "exec") sendMail(await financeAddress(pool), "Spending receipt to confirm", `${b.position} added a receipt for “${b.activity}”.`);
+    if (req.who.role === "exec") sendMail(await financeAddress(pool), "A spending receipt is awaiting confirmation", `Dear Financial Secretary,\n\nA new spending receipt has been uploaded and is awaiting your confirmation.\n\nDepartment: ${b.position}\nActivity: ${b.activity}`);
     res.json({ ok: true });
   }));
 
