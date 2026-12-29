@@ -1,7 +1,7 @@
 const API_BASE = location.protocol === "file:" ? "http://localhost:4000" : location.origin;
 const $ = (id) => document.getElementById(id);
 const PER_PAGE = 10;
-let claims = [], status = "pending", page = 0, openId = null, blobUrl = null, toastTimer;
+let claims = [], status = "pending", page = 0, openId = null, blobUrl = null, toastTimer, rejectAction = "reject";
 
 // Never leave credentials in the address bar
 (() => {
@@ -50,9 +50,9 @@ function toast(message) {
 
 function go(name) {
   if ($("detail").open) $("detail").close();
-  ["claims", "recon"].forEach((p) => ($(p).hidden = p !== name));
+  ["claims", "recon", "overview", "students", "history", "settings"].forEach((p) => ($(p).hidden = p !== name));
   $("search").hidden = name !== "claims";
-  $("title").textContent = name === "claims" ? "Payment claims" : "Reconciliation";
+  $("title").textContent = { claims: "Payment claims", recon: "Reconciliation", students: "Students", history: "History", settings: "Settings", overview: "Payment overview" }[name];
   document.querySelectorAll("[data-page]").forEach((b) => b.classList.toggle("on", b.dataset.page === name));
 }
 
@@ -67,7 +67,7 @@ function render() {
   page = Math.min(page, pages - 1);
   $("rows").innerHTML = list.slice(page * PER_PAGE, (page + 1) * PER_PAGE).map((c) => `
     <tr class="${$("detail").open && String(c.id) === openId ? "sel" : ""}" data-id="${esc(c.id)}" tabindex="0">
-      <td><div class="person"><i class="av">${esc(String(c.student_name || "?").split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase())}</i><span><strong>${esc(c.student_name)}</strong><br><span class="muted">${esc(c.matric_no || c.reg_no)} · ${esc(c.current_level)}L</span></span></div></td>
+      <td><div class="person"><i class="av">${esc(String(c.student_name || "?").split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase())}</i><span><strong>${esc(c.student_name)}</strong><br><span class="muted">${esc(c.matric_no || c.reg_no)} · ${esc(c.current_level)}L</span><br><small class="muted">${when(c.created_at)}</small></span></div></td>
       <td class="wide">${esc(due(c))}</td><td class="wide">${esc(c.payment_ref)}</td>
       <td>${naira(c.amount)}</td><td>${badge(c)}</td>
     </tr>`).join("") || `<tr><td colspan="5" class="empty">${q || level ? "No claims match your search." : "No claims here yet."}</td></tr>`;
@@ -81,34 +81,54 @@ function render() {
   const sum = (a) => a.reduce((t, c) => t + Number(c.amount || 0), 0);
   $("stats").innerHTML = [["Awaiting review", pending.length], ["Pending amount", naira(sum(pending))], ["Verified amount", naira(sum(verified))]]
     .map(([k, v]) => `<div><span class="muted">${k}</span><strong>${v}</strong></div>`).join("");
-  $("bell").dataset.n = pending.length;
+  feed();
 }
 
-async function load() {
+async function load(quiet) {
   $("error").textContent = "";
-  if (!claims.length) $("rows").innerHTML = `<tr><td colspan="5" class="empty">Loading claims…</td></tr>`;
+  if (quiet !== true && !claims.length) $("rows").innerHTML = `<tr><td colspan="5" class="empty">Loading claims…</td></tr>`;
   try {
     claims = (await api("/api/finance/claims?status=all")).claims || [];
     render();
+    window.loadOverview?.();
+    Live.start(() => !$("app").hidden && load(true));
+    if (!document.querySelector("dialog[open]")) Tour.first(`tour:finance:${$("officer").textContent}`, window.TOUR);
   } catch (err) {
     $("error").textContent = err.message;
     if (!claims.length) $("rows").innerHTML = "";
   }
 }
 
+// New claims show under the bell
+function feed() {
+  api("/api/budgets").then(({ budgets }) => Notify.set("finance-budgets-all", [
+    ...claims.filter((c) => state(c) === "pending").map((c) => ({ id: `claim${c.id}`, title: "New payment claim", text: `${c.student_name} · ${naira(c.amount)}`, time: c.created_at, open: () => { go("claims"); openClaim(String(c.id)); } })),
+    ...budgets.filter((b) => (b.status === "submitted" && !b.events.some((e) => e.action === "approved" && e.role === "fin" && e.version === b.version)) || b.expenses.some((x) => !x.confirmed))
+      .map((b) => ({ id: `budget${b.id}:${b.version}:${b.expenses.length}`, title: b.status === "submitted" ? "Budget waiting for you" : "Receipt to confirm", text: `${b.position} · ${b.activity}`, time: b.updated_at, open: () => (location.href = "budgets.html") })),
+  ])).catch(() => Notify.set("finance-budgets-all", claims.filter((c) => state(c) === "pending").map((c) => ({ id: `claim${c.id}`, title: "New payment claim", text: `${c.student_name} · ${naira(c.amount)}`, time: c.created_at,
+    open: () => { go("claims"); openClaim(String(c.id)); } }))));
+}
+$("studentTabs").addEventListener("click", (e) => {
+  const panel = e.target.dataset.panel;
+  if (!panel) return;
+  document.querySelectorAll("[data-panel]").forEach((b) => b.classList.toggle("on", b.dataset.panel === panel));
+  document.querySelectorAll("[data-show]").forEach((el) => (el.hidden = el.dataset.show !== panel));
+});
+$("replay").onclick = () => Tour.start(window.TOUR);
 async function openClaim(id) {
   const c = claims.find((x) => String(x.id) === id);
   if (!c) return;
   openId = id;
   const file = String(c.receipt_key || "").split("/").pop();
-  const rows = [["Student", c.student_name], ["Matric no.", c.matric_no], ["Due", due(c)], ["Amount", naira(c.amount)], ["Reference", c.payment_ref], ["Sender", c.account_name], ["Reason", c.rejection_reason], ["Verified by", c.verified_by]];
+  const rows = [["Student", c.student_name], ["Matric no.", c.matric_no], ["Due", due(c)], ["Amount", naira(c.amount)], ["Reference", c.payment_ref], ["Sender", c.account_name], ["Date sent", c.paid_on], ["Submitted", when(c.created_at)], [state(c) === "verified" ? "Approved" : "Decided", when(c.decided_at || c.verified_at)], ["Reason", c.rejection_reason], ["Verified by", c.verified_by]];
   $("detail").innerHTML = `
     <form method="dialog" class="row" style="margin:0"><h2>Claim details</h2><button>Close</button></form>
     <p style="margin-top:16px">${badge(c)}</p>
     <dl>${rows.filter((r) => r[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
-    <div id="receipt" class="muted">${file ? "Loading receipt…" : "No receipt attached."}</div>
+    <div id="receipt" class="muted ${file ? "loading" : ""}">${file ? "Loading receipt…" : "No receipt attached."}</div>
     <p id="actionError" class="err"></p>
-    ${state(c) === "pending" ? `<div class="row"><button class="danger" data-act="reject">Reject</button><button class="primary" data-act="approve">Approve</button></div>` : ""}`;
+    ${state(c) === "pending" ? `<div class="row"><button class="danger" data-act="reject">Reject</button><button class="primary" data-act="approve">Approve</button></div>` : ""}
+    ${state(c) === "verified" ? `<div class="row"><button class="danger" data-act="reverse">Reverse approval</button></div>` : ""}`;
   // Wide screens keep the register usable beside the claim
   const wide = matchMedia("(min-width:1100px)").matches;
   if ($("detail").open) $("detail").close();
@@ -125,6 +145,7 @@ async function openClaim(id) {
     if (blobUrl) URL.revokeObjectURL(blobUrl);
     blobUrl = URL.createObjectURL(blob);
     const tag = blob.type === "application/pdf" ? "iframe" : "img";
+    $("receipt").classList.remove("loading");
     $("receipt").innerHTML = `<${tag} class="receipt" src="${blobUrl}" title="Payment receipt" alt="Payment receipt"></${tag}>`;
   } catch (err) {
     if (openId === id) $("receipt").textContent = err.message;
@@ -134,7 +155,9 @@ async function openClaim(id) {
 $("detail").addEventListener("click", async (e) => {
   const button = e.target.closest("[data-act]");
   if (!button) return;
-  if (button.dataset.act === "reject") {
+  if (["reject", "reverse"].includes(button.dataset.act)) {
+    rejectAction = button.dataset.act;
+    $("rejectForm").querySelector(".danger").textContent = rejectAction === "reverse" ? "Reverse approval" : "Reject claim";
     $("reason").value = $("rejectError").textContent = "";
     return $("reject").showModal();
   }
@@ -161,10 +184,10 @@ $("rejectForm").addEventListener("submit", async (e) => {
   const reason = $("reason").value.trim();
   if (!reason) return ($("rejectError").textContent = "Enter a reason.");
   try {
-    await api(`/api/finance/claims/${encodeURIComponent(openId)}/reject`, { method: "POST", body: JSON.stringify({ reason }) });
+    await api(`/api/finance/claims/${encodeURIComponent(openId)}/${rejectAction}`, { method: "POST", body: JSON.stringify({ reason }) });
     $("reject").close();
     $("detail").close();
-    toast("Claim rejected. Due returned to unpaid.");
+    toast(rejectAction === "reverse" ? "Approval reversed." : "Claim rejected. Due returned to unpaid.");
     load();
   } catch (err) {
     $("rejectError").textContent = err.message;
@@ -186,6 +209,7 @@ async function reconcile(apply) {
     $("apply").disabled = apply || !s.ready_or_approved;
     $("results").innerHTML = `<table><thead><tr><th>Row</th><th>Reference</th><th>Bank amount</th><th>Outcome</th></tr></thead><tbody>${(data.results || []).map((r) => `<tr><td>${esc(r.row)}</td><td>${esc(r.payment_ref)}</td><td>${r.amount != null ? naira(r.amount) : "—"}</td><td>${esc(String(r.outcome).replace(/_/g, " "))}</td></tr>`).join("")}</tbody></table>`;
     if (apply) {
+      $("csv").value = "";
       toast(`Reconciled ${data.approved_count || 0} claim(s).`);
       load();
     }
@@ -196,11 +220,91 @@ async function reconcile(apply) {
   }
 }
 
+document.querySelectorAll("[data-change]").forEach((button) => (button.onclick = () => {
+  $("moreSheet").close();
+  $("loginChangeForm").reset();
+  $("loginChangeError").textContent = "";
+  $("newUsername").value = $("officer").textContent;
+  $("loginChange").showModal();
+  api("/api/finance/auth/email").then((d) => ($("newEmail").value = d.email)).catch(() => {});
+}));
+$("loginChangeCancel").onclick = () => $("loginChange").close();
+$("loginChangeForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if ($("newPasscode").value !== $("repeatPasscode").value) return ($("loginChangeError").textContent = "The new passcodes don’t match.");
+  try {
+    const data = await api("/api/finance/auth/credentials", {
+      method: "POST",
+      body: JSON.stringify({ currentPasscode: $("currentPasscode").value, newUsername: $("newUsername").value.trim(), newPasscode: $("newPasscode").value, newEmail: $("newEmail").value.trim() }),
+    });
+    $("loginChange").close();
+    show(true, data.officer);
+    toast("Login changed.");
+  } catch (err) {
+    $("loginChangeError").textContent = err.message;
+  }
+});
+
+$("resetForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const reset = e.submitter?.value === "reset";
+  const reg_no = $("resetReg").value.trim();
+  try {
+    const data = await api(reset ? "/api/finance/students/reset" : "/api/finance/codes", { method: "POST", body: JSON.stringify({ reg_no }) });
+    $("resetReg").value = "";
+    $("oneCode").textContent = `${reg_no}: activation code ${reset ? data.code : data.codes[0].code}. It is only shown once.`;
+  } catch (err) {
+    $("oneCode").textContent = err.message;
+  }
+});
+$("codesForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const level = $("codeLevel").value;
+  try {
+    const { codes } = await api("/api/finance/codes", { method: "POST", body: JSON.stringify({ level }) });
+    // Quoted, and formulas neutralised, so a spreadsheet opens it safely
+    const cell = (v) => `"${String(v ?? "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+    const lines = [["Reg number", "Matric number", "Name", "Level", "Activation code"], ...codes.map((c) => [c.reg_no, c.matric_no, c.full_name, c.current_level, c.code])];
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob(["\ufeff" + lines.map((l) => l.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
+    link.download = `activation-codes-${level}-level.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+    toast(`${codes.length} codes downloaded.`);
+  } catch (err) {
+    toast(err.message);
+  }
+});
+$("forgot").onclick = async () => {
+  $("loginError").textContent = "";
+  try {
+    await api("/api/finance/auth/forgot", { method: "POST" });
+    $("codeForm").reset();
+    $("codeError").textContent = "";
+    $("codeText").textContent = "We sent a code to the finance email address.";
+    $("resetCode").showModal();
+  } catch (err) {
+    $("loginError").textContent = err.message;
+  }
+};
+$("codeCancel").onclick = () => $("resetCode").close();
+$("codeForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await api("/api/finance/auth/reset", { method: "POST", body: JSON.stringify({ code: $("code").value, passcode: $("codeSecret").value }) });
+    $("resetCode").close();
+    toast("Passcode changed. Sign in with the new one.");
+  } catch (err) {
+    $("codeError").textContent = err.message;
+  }
+});
+
 $("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("loginError").textContent = "";
   try {
     const data = await withLoader("Opening the books…", api("/api/finance/auth/login", { method: "POST", body: JSON.stringify({ username: $("username").value.trim(), passcode: $("passcode").value }) }));
+    if (data.budget) return (location.href = "budgets.html");
     show(true, data.officer);
     load();
   } catch (err) {
@@ -228,8 +332,6 @@ $("level").addEventListener("change", () => { page = 0; render(); });
 $("prev").onclick = () => { page--; render(); };
 $("next").onclick = () => { page++; render(); };
 $("refresh").onclick = load;
-$("bell").onclick = () => { status = "pending"; page = 0; $("search").value = $("level").value = ""; go("claims"); render(); };
-$("more").onclick = () => $("moreSheet").showModal();
 $("cancel").onclick = () => $("reject").close();
 $("preview").onclick = () => reconcile(false);
 $("apply").onclick = () => reconcile(true);

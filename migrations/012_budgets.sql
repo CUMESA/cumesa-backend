@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS budget_accounts (
+  id SERIAL PRIMARY KEY, position TEXT UNIQUE NOT NULL, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL, password_hash TEXT, active BOOLEAN NOT NULL DEFAULT TRUE
+);
+CREATE TABLE IF NOT EXISTS budgets (
+  id SERIAL PRIMARY KEY, position TEXT NOT NULL, activity TEXT NOT NULL, justification TEXT NOT NULL, event_date DATE NOT NULL,
+  items JSONB NOT NULL, total_kobo BIGINT NOT NULL, version INT NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'submitted', updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS budget_events (
+  id SERIAL PRIMARY KEY, budget_id INT NOT NULL REFERENCES budgets(id), version INT NOT NULL, role TEXT NOT NULL, actor TEXT NOT NULL,
+  action TEXT NOT NULL, note TEXT, snapshot JSONB, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

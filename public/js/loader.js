@@ -29,3 +29,51 @@
     }
   };
 })();
+
+// Any button that sends something shows a spinner and can't be pressed twice
+(() => {
+  let pressed = null;
+  document.addEventListener("click", (e) => (pressed = e.target.closest("button")), true);
+  document.addEventListener("submit", (e) => (pressed = e.submitter || pressed), true);
+  document.head.insertAdjacentHTML("beforeend", `<style>.busy{position:relative;color:transparent!important;pointer-events:none}
+  .busy::after{content:"";position:absolute;top:50%;left:50%;width:16px;height:16px;margin:-8px;border-radius:50%;border:2px solid var(--muted);border-top-color:transparent;animation:spin .7s linear infinite}
+  .primary.busy::after{border-color:var(--on);border-top-color:transparent}@keyframes spin{to{transform:rotate(360deg)}}</style>`);
+  const send = window.fetch;
+  window.fetch = async (url, options) => {
+    const button = options?.method && options.method !== "GET" ? pressed : null;
+    if (!button) return send(url, options);
+    const was = button.disabled;
+    button.classList.add("busy");
+    button.disabled = true;
+    try {
+      return await send(url, options);
+    } finally {
+      button.classList.remove("busy");
+      button.disabled = was;
+    }
+  };
+})();
+
+// A bar along the top whenever a tap is waiting on the server, so nothing looks ignored
+(() => {
+  document.head.insertAdjacentHTML("beforeend", `<style>#progress{position:fixed;left:0;top:0;height:3px;width:100%;z-index:30;background:var(--blue);transform-origin:left;animation:progress 8s cubic-bezier(.1,.7,.2,1) forwards;pointer-events:none}
+  @keyframes progress{from{transform:scaleX(.05)}to{transform:scaleX(.95)}}body.waiting,body.waiting button{cursor:progress}</style>`);
+  let tapped = 0, open = 0;
+  document.addEventListener("click", () => (tapped = Date.now()), true);
+  const send = window.fetch;
+  window.fetch = async (url, options) => {
+    if (Date.now() - tapped > 800 || String(url).includes("/api/changes")) return send(url, options);
+    if (!open++) {
+      document.body.insertAdjacentHTML("beforeend", '<div id="progress"></div>');
+      document.body.classList.add("waiting");
+    }
+    try {
+      return await send(url, options);
+    } finally {
+      if (!--open) {
+        document.getElementById("progress")?.remove();
+        document.body.classList.remove("waiting");
+      }
+    }
+  };
+})();

@@ -6,6 +6,17 @@ import express from "express";
 import cors from "cors";
 import multer from "multer";
 import pg from "pg";
+import { registerPayments, audit, lockDue, dueEvidence } from "./payments.js";
+import { limitAttempts, financeLogin, saveFinanceLogin } from "./security.js";
+import { registerAccounts, passwordStamp } from "./accounts.js";
+import { registerMail, financeAddress } from "./mail.js";
+import { registerOverview } from "./overview.js";
+import { registerRoster } from "./roster.js";
+import { registerSessions } from "./sessions.js";
+import { registerCorrections } from "./corrections.js";
+import { registerHistory } from "./history.js";
+import { registerBudgets } from "./budgets.js";
+import { registerAssistance, restricted, findApproval, useApproval } from "./assistance.js";
 
 const { Pool } = pg;
 
@@ -51,6 +62,8 @@ const pool = new Pool({
       ? false
       : { rejectUnauthorized: false },
 });
+// Hosted databases close idle connections. Without this handler, that stops the whole server.
+pool.on("error", (err) => console.error("Database connection dropped (will reconnect):", err.message));
 
 const RECEIPTS_DIR = path.resolve(process.cwd(), "uploads", "receipts");
 fs.mkdirSync(RECEIPTS_DIR, { recursive: true });
@@ -89,7 +102,50 @@ app.use(
   })
 );
 
+// Open portals ask this to learn when to reload their lists. It never touches the database.
+let changedAt = Date.now();
+app.use((req, res, next) => {
+  res.on("finish", () => {
+    if (req.method === "POST" && res.statusCode < 400 && !req.originalUrl.includes("/auth/")) changedAt = Date.now();
+  });
+  next();
+});
+app.get("/api/changes", (_req, res) => res.set("Cache-Control", "no-store").json({ at: changedAt }));
+
+registerPayments(app, { pool, requireStudentAuth, requireFinanceAuth, getStudentRecord, updateStudentDueStatus });
+
 app.use(express.json({ limit: "2mb" }));
+app.use(["/api/auth/login", "/api/finance/auth/login"], limitAttempts);
+registerMail(app, {
+  pool, requireStudentAuth, envUser: FINANCE_USER, envPasscode: FINANCE_PASSCODE,
+  issueSession: (req, res, studentId, v) =>
+    setSessionCookie(req, res, STUDENT_COOKIE, signToken({ role: "student", studentId, v, lastSeen: Date.now(), exp: Date.now() + SESSION_TTL_MS }, SESSION_SECRET)),
+});
+registerAccounts(app, {
+  pool, requireStudentAuth, requireFinanceAuth,
+  issueSession: (req, res, studentId, v) =>
+    setSessionCookie(req, res, STUDENT_COOKIE, signToken({ role: "student", studentId, v, lastSeen: Date.now(), exp: Date.now() + SESSION_TTL_MS }, SESSION_SECRET)),
+});
+registerSessions(app, { pool, requireFinanceAuth, envUser: FINANCE_USER, envPasscode: FINANCE_PASSCODE });
+registerCorrections(app, { pool, requireFinanceAuth, envUser: FINANCE_USER, envPasscode: FINANCE_PASSCODE });
+registerHistory(app, { pool, requireFinanceAuth });
+const budgetSignIn = registerBudgets(app, {
+  pool, requireFinanceAuth,
+  session: {
+    read: (req) => {
+      const found = verifyToken(parseCookies(req).cumesa_budget, FINANCE_SESSION_SECRET + "budget");
+      return found && !isIdleExpired(found) ? found : null;
+    },
+    start: (req, res, data) => {
+      clearSessionCookie(req, res, FINANCE_COOKIE);
+      setSessionCookie(req, res, "cumesa_budget", signToken({ ...data, lastSeen: Date.now(), exp: Date.now() + SESSION_TTL_MS }, FINANCE_SESSION_SECRET + "budget"));
+    },
+    end: (req, res) => clearSessionCookie(req, res, "cumesa_budget"),
+  },
+});
+registerRoster(app, { pool, requireFinanceAuth });
+registerOverview(app, { pool, requireFinanceAuth });
+registerAssistance(app, { pool, requireStudentAuth, requireFinanceAuth, getStudentRecord });
 
 if (FRONTEND_DIR) {
   app.use(express.static(FRONTEND_DIR));
@@ -190,7 +246,7 @@ function refreshSession(req, res, cookieName, secret, session) {
   return updated;
 }
 
-function requireStudentAuth(req, res, next) {
+async function requireStudentAuth(req, res, next) {
   if (!SESSION_SECRET) {
     return res.status(503).json({ error: "SESSION_SECRET is not configured." });
   }
@@ -210,10 +266,18 @@ function requireStudentAuth(req, res, next) {
     SESSION_SECRET,
     session
   );
+  if (req.path.startsWith("/api/account")) return next();
+  try {
+    const stamp = await passwordStamp(pool, session.studentId);
+    if (!stamp || session.v !== stamp) return res.status(401).json({ error: "Please sign in with your password." });
+  } catch (err) {
+    console.error("Student session check failed:", err.message);
+    return res.status(500).json({ error: "Couldn’t check your session. Try again." });
+  }
   return next();
 }
 
-function requireFinanceAuth(req, res, next) {
+async function requireFinanceAuth(req, res, next) {
   if (!FINANCE_SESSION_SECRET) {
     return res.status(503).json({ error: "FINANCE_SESSION_SECRET is not configured." });
   }
@@ -225,6 +289,13 @@ function requireFinanceAuth(req, res, next) {
   if (isIdleExpired(session)) {
     clearSessionCookie(req, res, FINANCE_COOKIE);
     return res.status(401).json({ error: "Finance session timed out due to inactivity." });
+  }
+  try {
+    if (session.v !== (await financeLogin(pool, FINANCE_USER, FINANCE_PASSCODE)).stamp)
+      return res.status(401).json({ error: "Please sign in again." });
+  } catch (err) {
+    console.error("Finance session check failed:", err.message);
+    return res.status(500).json({ error: "Couldn’t check your session. Try again." });
   }
   req.financeSession = refreshSession(
     req,
@@ -333,8 +404,18 @@ async function resolveStudentDueRow(client, studentId, dueOrCatalogId, { forUpda
 }
 
 async function updateStudentDueStatus(client, studentId, dueOrCatalogId, nextStatus) {
-  const normalized = normalizeDueStatus(nextStatus);
-  const dueLevel = parseDueLevelFromId(dueOrCatalogId);
+  let normalized = normalizeDueStatus(nextStatus);
+  let dueLevel = parseDueLevelFromId(dueOrCatalogId);
+  const hasStudentDues = await relationExists(client, "student_dues");
+  if (!dueLevel && hasStudentDues) {
+    const row = await client.query("SELECT level FROM student_dues WHERE student_id = $1 AND id::text = $2", [studentId, String(dueOrCatalogId)]);
+    dueLevel = Number(row.rows[0]?.level) || null;
+  }
+  // A rejection must not hide another verified or pending payment for the same due
+  if (normalized !== "paid" && dueLevel) {
+    const other = await dueEvidence(client, studentId, dueLevel);
+    if (other) normalized = other === "paid" ? "paid" : "pending_confirmation";
+  }
 
   if (await relationExists(client, "student_level_dues")) {
     const student = await getStudentRecord(client, studentId);
@@ -346,6 +427,7 @@ async function updateStudentDueStatus(client, studentId, dueOrCatalogId, nextSta
         VALUES ($1, $2, $3, NOW())
         ON CONFLICT (reg_no, due_level)
         DO UPDATE SET status = EXCLUDED.status, updated_at = NOW()
+        WHERE LOWER(student_level_dues.status) NOT IN ('paid', 'verified')
         `,
         [regNo, dueLevel, normalized]
       );
@@ -360,6 +442,7 @@ async function updateStudentDueStatus(client, studentId, dueOrCatalogId, nextSta
   const hasUpdatedAt = cols.has("updated_at");
 
   const matchClauses = ["id::text = $3"];
+  if (cols.has("code") && dueLevel) matchClauses.push(`code = 'level-${Number(dueLevel)}'`);
   if (hasCatalogId) matchClauses.push("catalog_id::text = $3");
   if (hasDueId) matchClauses.push("due_id::text = $3");
 
@@ -372,8 +455,10 @@ async function updateStudentDueStatus(client, studentId, dueOrCatalogId, nextSta
     UPDATE student_dues
     SET ${setSql}
     WHERE student_id = $2 AND (${matchClauses.join(" OR ")})
+      AND LOWER(COALESCE(status, '')) NOT IN ('paid', 'verified', 'waived')
     `,
-    [normalized, studentId, String(dueOrCatalogId)]
+    // student_dues uses its own status words
+    [{ paid: "paid", pending_confirmation: "pending", not_paid: "unpaid" }[normalized], studentId, String(dueOrCatalogId)]
   );
 }
 
@@ -390,7 +475,7 @@ const receiptUpload = multer({
       cb(null, `${Date.now()}-${crypto.randomBytes(6).toString("hex")}${safeExt}`);
     },
   }),
-  limits: { fileSize: 5 * 1024 * 1024 },
+  limits: { fileSize: 2 * 1024 * 1024 },
   fileFilter(_req, file, cb) {
     const allowed = new Set([
       "application/pdf",
@@ -402,6 +487,14 @@ const receiptUpload = multer({
     return cb(new Error("Only PDF, PNG, JPG, or WEBP receipts are allowed."));
   },
 });
+
+// Removes the temporary upload once it is in the database, or when the claim is refused
+function discardTempReceipt(req, res, next) {
+  res.on("finish", () => {
+    if (req.file && (req.receiptStored || res.statusCode >= 400)) fs.unlink(req.file.path, () => {});
+  });
+  next();
+}
 
 const csvUpload = multer({
   storage: multer.memoryStorage(),
@@ -628,6 +721,10 @@ app.get("/api/claims", requireStudentAuth, async (req, res) => {
     if (claimCols.has("verified_at")) selectParts.push("verified_at");
     if (claimCols.has("rejection_reason")) selectParts.push("rejection_reason");
 
+    if (claimCols.has("submitted_at") && !claimCols.has("created_at")) selectParts.push("submitted_at AS created_at");
+    else if (claimCols.has("created_at")) selectParts.push("created_at");
+    if (await relationExists(pool, "audit_logs")) selectParts.push("(SELECT MAX(a.created_at) FROM audit_logs a WHERE a.target_type = 'payment_claim' AND a.target_id = payment_claims.id::text AND a.action IN ('claim_approved','claim_approved_csv','claim_rejected','claim_approval_reversed')) AS decided_at");
+
     const orderCol = claimCols.has("created_at")
       ? "created_at"
       : claimCols.has("submitted_at")
@@ -679,12 +776,21 @@ app.get("/api/dues", requireStudentAuth, async (req, res) => {
       const cdRes = await pool.query(
         `
         SELECT entry_level, due_level, session_label, amount_ngn, amount_words
-        FROM cohort_dues
-        WHERE entry_level = $1 AND due_level <= $1
+        FROM student_amounts
+        WHERE student_id = $1
         ORDER BY due_level ASC
         `,
-        [currentLevel]
+        [student.id]
       );
+
+      for (const r of cdRes.rows) {
+        const level = Number(r.due_level);
+        const proof = await dueEvidence(pool, student.id, level);
+        if (proof === "paid") statusMap.set(level, "paid");
+        else if (proof && statusMap.get(level) !== "paid") statusMap.set(level, "pending_confirmation");
+        // "Pending" with no claim behind it came from the old spreadsheet: the student may still claim
+        else if (!proof && statusMap.get(level) === "pending_confirmation") statusMap.set(level, "awaiting_confirmation");
+      }
 
       const dues = cdRes.rows.map((row) => {
         const dueLevel = Number(row.due_level);
@@ -773,9 +879,11 @@ app.post(
   (req, res, next) => {
     receiptUpload.single("receipt")(req, res, (err) => {
       if (!err) return next();
+      if (err.code === "LIMIT_FILE_SIZE") return res.status(413).json({ error: "That file is too large. The limit is 2 MB." });
       return res.status(400).json({ error: err.message || "Invalid receipt upload." });
     });
   },
+  discardTempReceipt,
   async (req, res) => {
     const dueId = String(req.body?.due_id || "").trim();
     const paymentRef = String(req.body?.payment_ref || "").trim();
@@ -821,17 +929,39 @@ app.post(
         const cdRes = await client.query(
           `
           SELECT amount_ngn
-          FROM cohort_dues
-          WHERE entry_level = $1 AND due_level = $2
+          FROM student_amounts
+          WHERE student_id = $1 AND due_level = $2
           LIMIT 1
           `,
-          [currentLevel, requestedLevel]
+          [student.id, requestedLevel]
         );
         if (!cdRes.rows[0]) {
           await client.query("ROLLBACK");
           return res.status(403).json({ error: "Due is not available for your cohort." });
         }
         persistedDueId = `level-${requestedLevel}`;
+
+        await lockDue(client, student.id, requestedLevel);
+        const listed = (await client.query("SELECT LOWER(status) AS s FROM student_level_dues WHERE UPPER(reg_no) = UPPER($1) AND due_level = $2", [student.reg_no || "", requestedLevel])).rows[0];
+        const proof = await dueEvidence(client, student.id, requestedLevel);
+        const online = (await relationExists(client, "payments"))
+          ? (await client.query("SELECT 1 FROM payments WHERE student_id = $1 AND due_level = $2 AND status IN ('pending', 'mismatch')", [String(student.id), requestedLevel])).rowCount
+          : 0;
+        let refusal = null;
+        if (amountKobo !== Math.round(Number(cdRes.rows[0].amount_ngn) * 100)) refusal = "The amount must match the due exactly.";
+        else if (proof === "paid" || ["paid", "verified"].includes(listed?.s)) refusal = "This due is already paid.";
+        else if (proof === "pending") refusal = "You already have a claim under review for this due.";
+        else if (online) refusal = "An online payment for this due is still unresolved.";
+        let approvalId = null;
+        if (!refusal && restricted()) {
+          approvalId = await findApproval(client, student.id, requestedLevel);
+          if (!approvalId) refusal = "Manual claims need Finance Team approval. Use “Having trouble paying?” first.";
+          else req.approvalId = approvalId;
+        }
+        if (refusal) {
+          await client.query("ROLLBACK");
+          return res.status(409).json({ error: refusal });
+        }
       } else if (await relationExists(client, "student_dues")) {
         const dueRow = await resolveStudentDueRow(
           client,
@@ -846,11 +976,32 @@ app.post(
         persistedDueId = dueRow.id;
       }
 
-      const receiptKey = req.file ? path.basename(req.file.filename) : null;
+      // receipt_key is required by the database; empty means no receipt was attached
+      const receiptKey = req.file ? path.basename(req.file.filename) : "";
+
+      // Where payment_claims.due_id is an ID, it must point to this student's student_dues row
+      const dueType = await client.query("SELECT data_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'payment_claims' AND column_name = 'due_id'");
+      if (requestedLevel && hasCohortDues && dueType.rows[0]?.data_type === "uuid") {
+        const row = await client.query(
+          `INSERT INTO student_dues (student_id, code, label, level, amount_kobo)
+           VALUES ($1, $2, $3, $4, $5)
+           ON CONFLICT (student_id, code) DO UPDATE SET updated_at = NOW()
+           RETURNING id`,
+          [student.id, `level-${requestedLevel}`, `${requestedLevel} Level course dues`, requestedLevel, amountKobo]
+        );
+        persistedDueId = row.rows[0].id;
+      }
       const claimCols = await getColumns(client, "payment_claims");
       const returningCols = ["id", "payment_ref", "amount_kobo", "receipt_key", "status"]
         .filter((c) => claimCols.has(c))
         .concat(claimCols.has("created_at") ? ["created_at"] : []);
+
+      // A reference is reserved while its claim is pending or verified. Rejected claims stay on record and free it.
+      const used = await client.query("SELECT 1 FROM payment_claims WHERE payment_ref = $1 AND LOWER(status) <> 'rejected'", [paymentRef]);
+      if (used.rowCount) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({ error: "This payment reference is already on a pending or approved claim." });
+      }
 
       const claimRes = await client.query(
         `
@@ -860,15 +1011,12 @@ app.post(
         VALUES ($1, $2, $3, $4, $5, $6, 'pending')
         RETURNING ${returningCols.join(", ")}
         `,
-        [
-          req.studentSession.studentId,
-          persistedDueId,
-          paymentRef,
-          accountName,
-          amountKobo,
-          receiptKey,
-        ]
+        [req.studentSession.studentId, persistedDueId, paymentRef, accountName, amountKobo, receiptKey]
       );
+
+      const paidOn = String(req.body?.payment_date || "");
+      if (claimCols.has("paid_on") && /^\d{4}-\d{2}-\d{2}$/.test(paidOn))
+        await client.query("UPDATE payment_claims SET paid_on = $2 WHERE id = $1", [claimRes.rows[0].id, paidOn]);
 
       await updateStudentDueStatus(
         client,
@@ -876,12 +1024,20 @@ app.post(
         persistedDueId,
         "pending_confirmation"
       );
+      await audit(client, "student", req.studentSession.studentId, "claim_submitted", claimRes.rows[0].id, { due: persistedDueId, amountKobo });
 
+      const toDatabase = req.file && (await relationExists(client, "receipt_files"));
+      if (toDatabase)
+        await client.query("INSERT INTO receipt_files (key, mime, data) VALUES ($1, $2, $3)", [receiptKey, req.file.mimetype, fs.readFileSync(req.file.path)]);
+
+      if (req.approvalId) await useApproval(client, req.approvalId, req.studentSession.studentId);
       await client.query("COMMIT");
+      req.receiptStored = Boolean(toDatabase);
       return res.status(201).json({ claim: claimRes.rows[0] });
     } catch (err) {
       await client.query("ROLLBACK").catch(() => {});
       console.error("POST /api/claims error:", err);
+      if (err.code === "23505") return res.status(409).json({ error: "This payment reference has already been used." });
       return res.status(500).json({ error: "Failed to submit claim." });
     } finally {
       client.release();
@@ -889,33 +1045,60 @@ app.post(
   }
 );
 
-app.post("/api/finance/auth/login", (req, res) => {
-  if (!FINANCE_PASSCODE || !FINANCE_SESSION_SECRET) {
-    return res.status(503).json({ error: "Finance credentials are not configured." });
-  }
-
-  const username = String(req.body?.username || "").trim();
-  const passcode = String(req.body?.passcode || "");
-
-  if (
-    !timingSafeEqualStr(username, FINANCE_USER) ||
-    !timingSafeEqualStr(passcode, FINANCE_PASSCODE)
-  ) {
-    return res.status(401).json({ error: "Invalid finance credentials." });
-  }
-
-  const now = Date.now();
-  const token = signToken(
-    {
-      role: "finance",
-      actor: FINANCE_USER,
-      lastSeen: now,
-      exp: now + SESSION_TTL_MS,
-    },
-    FINANCE_SESSION_SECRET
-  );
+function startFinanceSession(req, res, login) {
+  const token = signToken({ role: "finance", actor: login.username, v: login.stamp, lastSeen: Date.now(), exp: Date.now() + SESSION_TTL_MS }, FINANCE_SESSION_SECRET);
+  clearSessionCookie(req, res, "cumesa_budget");
   setSessionCookie(req, res, FINANCE_COOKIE, token);
-  return res.json({ officer: { username: FINANCE_USER } });
+  res.json({ officer: { username: login.username } });
+}
+
+app.post("/api/finance/auth/login", async (req, res) => {
+  try {
+    const login = await financeLogin(pool, FINANCE_USER, FINANCE_PASSCODE);
+    if (!login.configured || !FINANCE_SESSION_SECRET) return res.status(503).json({ error: "Finance credentials are not configured." });
+    if (!login.matches(String(req.body?.username || "").trim(), String(req.body?.passcode || "")))
+    {
+      if (await budgetSignIn(req, res)) return;
+      return res.status(401).json({ error: "Invalid finance credentials." });
+    }
+    startFinanceSession(req, res, login);
+  } catch (err) {
+    console.error("Finance login error:", err.message);
+    res.status(500).json({ error: "Couldn’t sign in. Try again." });
+  }
+});
+
+app.get("/api/finance/auth/email", requireFinanceAuth, async (_req, res) => {
+  try {
+    res.json({ email: await financeAddress(pool) });
+  } catch (err) {
+    console.error("Read finance email error:", err.message);
+    res.status(500).json({ error: "Couldn’t load the email." });
+  }
+});
+
+app.post("/api/finance/auth/credentials", requireFinanceAuth, limitAttempts, async (req, res) => {
+  const username = String(req.body?.newUsername || "").trim();
+  const passcode = String(req.body?.newPasscode || "");
+  const email = String(req.body?.newEmail || "").trim().toLowerCase();
+  if (username.length < 3 || username.length > 60 || (passcode && passcode.length < 10) || !/^\S+@\S+\.\S+$/.test(email))
+    return res.status(400).json({ error: "Check the username, email and passcode (10 characters or more)." });
+  try {
+    const login = await financeLogin(pool, FINANCE_USER, FINANCE_PASSCODE);
+    const current = String(req.body?.currentPasscode || "");
+    if (!login.matches(login.username, current)) return res.status(403).json({ error: "Your current passcode is wrong." });
+    if (!login.exists || !(await relationExists(pool, "app_settings"))) return res.status(503).json({ error: "Run the database migration first." });
+    const oldEmail = await financeAddress(pool);
+    if (username !== login.username || passcode) await saveFinanceLogin(pool, login.id, username, passcode || current);
+    await pool.query("INSERT INTO app_settings (key, value) VALUES ('finance_email', $1) ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = NOW()", [email]);
+    const moved = email !== oldEmail;
+    if (moved) await audit(pool, "finance", req.financeSession.actor, "login_email_changed", username, { from: oldEmail, to: email });
+    if (username !== login.username || passcode) await audit(pool, "finance", req.financeSession.actor, "login_changed", username, { quiet: moved });
+    startFinanceSession(req, res, await financeLogin(pool, FINANCE_USER, FINANCE_PASSCODE));
+  } catch (err) {
+    console.error("Change login error:", err.message);
+    res.status(err.code === "23505" ? 409 : 500).json({ error: err.code === "23505" ? "That username is taken." : "Couldn’t change the login." });
+  }
 });
 
 app.post("/api/finance/auth/logout", (req, res) => {
@@ -953,7 +1136,11 @@ app.get("/api/finance/claims", requireFinanceAuth, async (req, res) => {
 
     const selectParts = ["pc.id"];
     if (claimCols.has("student_id")) selectParts.push("pc.student_id");
-    if (claimCols.has("due_id")) selectParts.push("pc.due_id, pc.due_id::text AS due_label");
+    if (claimCols.has("paid_on")) selectParts.push("pc.paid_on::text AS paid_on");
+    if (claimCols.has("due_id"))
+      selectParts.push((await relationExists(pool, "student_dues"))
+        ? "pc.due_id, COALESCE((SELECT 'level-' || d.level FROM student_dues d WHERE d.id::text = pc.due_id::text), pc.due_id::text) AS due_label"
+        : "pc.due_id, pc.due_id::text AS due_label");
     if (claimCols.has("payment_ref")) selectParts.push("pc.payment_ref");
     if (claimCols.has("account_name")) selectParts.push("pc.account_name");
     if (claimCols.has("amount_kobo")) {
@@ -975,6 +1162,7 @@ app.get("/api/finance/claims", requireFinanceAuth, async (req, res) => {
     if (timestampCol) {
       selectParts.push(`pc.${timestampCol} AS created_at`);
     }
+    if (await relationExists(pool, "audit_logs")) selectParts.push("(SELECT MAX(a.created_at) FROM audit_logs a WHERE a.target_type = 'payment_claim' AND a.target_id = pc.id::text AND a.action IN ('claim_approved','claim_approved_csv','claim_rejected','claim_approval_reversed')) AS decided_at");
 
     let joinSql = "";
     if (hasStudents && claimCols.has("student_id")) {
@@ -1010,13 +1198,24 @@ app.get("/api/finance/claims", requireFinanceAuth, async (req, res) => {
   }
 });
 
-app.get("/api/finance/receipts/:filename", requireFinanceAuth, (req, res) => {
+app.get("/api/finance/receipts/:filename", requireFinanceAuth, async (req, res) => {
   const raw = String(req.params.filename || "");
   const safeName = path.basename(raw);
   if (safeName !== raw || !safeName) {
     return res.status(400).json({ error: "Invalid receipt filename." });
   }
 
+  try {
+    if (await relationExists(pool, "receipt_files")) {
+      const file = (await pool.query("SELECT mime, data FROM receipt_files WHERE key = $1", [safeName])).rows[0];
+      if (file) return res.set("X-Content-Type-Options", "nosniff").type(file.mime).send(file.data);
+    }
+  } catch (err) {
+    console.error("Receipt read error:", err.message);
+    return res.status(500).json({ error: "Couldn’t load the receipt." });
+  }
+
+  // Receipts uploaded before database storage are still on disk
   const fullPath = path.resolve(RECEIPTS_DIR, safeName);
   if (!fullPath.startsWith(RECEIPTS_DIR + path.sep)) {
     return res.status(403).json({ error: "Access denied." });
@@ -1066,6 +1265,7 @@ app.post("/api/finance/claims/:id/approve", requireFinanceAuth, async (req, res)
     );
 
     await updateStudentDueStatus(client, claim.student_id, claim.due_id, "paid");
+    await audit(client, "finance", req.financeSession.actor, "claim_approved", claim.id);
 
     await client.query("COMMIT");
     return res.json({ claim: updated.rows[0] });
@@ -1119,6 +1319,7 @@ app.post("/api/finance/claims/:id/reject", requireFinanceAuth, async (req, res) 
     );
 
     await updateStudentDueStatus(client, claim.student_id, claim.due_id, "not_paid");
+    await audit(client, "finance", req.financeSession.actor, "claim_rejected", claim.id, { reason });
 
     await client.query("COMMIT");
     return res.json({ claim: updated.rows[0] });
@@ -1168,7 +1369,7 @@ app.post(
         `
         SELECT id, student_id, due_id, payment_ref, amount_kobo, status
         FROM payment_claims
-        WHERE UPPER(TRIM(payment_ref)) = ANY($1::text[])
+        WHERE UPPER(TRIM(payment_ref)) = ANY($1::text[]) AND LOWER(status) <> 'rejected'
         FOR UPDATE
         `,
         [refs]
@@ -1177,6 +1378,14 @@ app.post(
       const claimByRef = new Map();
       for (const c of claimsRes.rows) {
         claimByRef.set(String(c.payment_ref || "").trim().toUpperCase(), c);
+      }
+
+      const shared = new Set();
+      const seen = new Set();
+      for (const c of claimsRes.rows) {
+        const ref = String(c.payment_ref || "").trim().toUpperCase();
+        if (seen.has(ref)) shared.add(ref);
+        seen.add(ref);
       }
 
       const results = [];
@@ -1193,6 +1402,11 @@ app.post(
 
         if (!claim) {
           results.push({ ...row, outcome: "unmatched_bank_row" });
+          continue;
+        }
+
+        if (shared.has(key)) {
+          results.push({ ...row, outcome: "duplicate_reference" });
           continue;
         }
 
@@ -1228,6 +1442,8 @@ app.post(
           );
           await updateStudentDueStatus(client, claim.student_id, claim.due_id, "paid");
           approvedCount += 1;
+          claim.status = "verified";
+          await audit(client, "finance", req.financeSession.actor, "claim_approved_csv", claim.id);
           results.push({ ...row, claim_id: claim.id, outcome: "approved" });
         } else {
           results.push({ ...row, claim_id: claim.id, outcome: "ready_to_approve" });
@@ -1264,6 +1480,59 @@ app.post(
   }
 );
 
+// Undo a mistaken approval. The claim becomes rejected, so the student sees why and can resubmit.
+app.post("/api/finance/claims/:id/reverse", requireFinanceAuth, async (req, res) => {
+  const claimId = String(req.params.id || "").trim();
+  const reason = String(req.body?.reason || "").trim();
+  if (!reason) return res.status(400).json({ error: "Enter a reason." });
+
+  const client = await pool.connect();
+  const refuse = async (code, error) => {
+    await client.query("ROLLBACK");
+    res.status(code).json({ error });
+  };
+  try {
+    await client.query("BEGIN");
+    const claim = (await client.query("SELECT * FROM payment_claims WHERE id::text = $1 FOR UPDATE", [claimId])).rows[0];
+    if (!claim) return await refuse(404, "Claim not found.");
+    if (String(claim.status).toLowerCase() !== "verified") return await refuse(409, "Only an approved claim can be reversed.");
+    // Older approvals may rest on records this app never saw, so they are left alone
+    const logged = (await relationExists(client, "audit_logs")) &&
+      (await client.query("SELECT 1 FROM audit_logs WHERE target_type = 'payment_claim' AND target_id = $1 AND action IN ('claim_approved', 'claim_approved_csv')", [claimId])).rowCount;
+    if (!logged) return await refuse(409, "This approval isn’t in the audit log, so it can’t be reversed here.");
+
+    let level = parseDueLevelFromId(claim.due_id);
+    const hasStudentDues = await relationExists(client, "student_dues");
+    if (!level && hasStudentDues)
+      level = Number((await client.query("SELECT level FROM student_dues WHERE id::text = $1", [String(claim.due_id)])).rows[0]?.level) || null;
+    if (!level) return await refuse(409, "The due for this claim couldn’t be identified.");
+    await lockDue(client, claim.student_id, level);
+
+    await client.query("UPDATE payment_claims SET status = 'rejected', rejection_reason = $2, verified_by = NULL, verified_at = NULL WHERE id = $1", [claim.id, `Approval reversed: ${reason}`]);
+
+    // Another approved claim or online payment still counts; otherwise the due goes back to unpaid
+    const proof = await dueEvidence(client, claim.student_id, level);
+    const status = proof === "paid" ? "paid" : proof === "pending" ? "pending_confirmation" : "not_paid";
+    const student = await getStudentRecord(client, claim.student_id);
+    if (await relationExists(client, "student_level_dues"))
+      await client.query("UPDATE student_level_dues SET status = $3, updated_at = NOW() WHERE UPPER(reg_no) = UPPER($1) AND due_level = $2", [student?.reg_no || "", level, status]);
+    if (hasStudentDues)
+      await client.query("UPDATE student_dues SET status = $3, updated_at = NOW() WHERE student_id = $1 AND (id::text = $2 OR code = $4) AND status <> 'waived'",
+        [claim.student_id, String(claim.due_id), { paid: "paid", pending_confirmation: "pending", not_paid: "unpaid" }[status], `level-${level}`]);
+
+    await audit(client, "finance", req.financeSession.actor, "claim_approval_reversed", claim.id,
+      { reason, level, restoredStatus: status, previousVerifiedBy: claim.verified_by, previousVerifiedAt: claim.verified_at });
+    await client.query("COMMIT");
+    res.json({ ok: true, status });
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    console.error("Reverse approval error:", err);
+    res.status(500).json({ error: "Couldn’t reverse the approval." });
+  } finally {
+    client.release();
+  }
+});
+
 app.use((req, res) => {
   return res.status(404).json({
     error: `Route not found: ${req.method} ${req.originalUrl}`,
@@ -1272,6 +1541,7 @@ app.use((req, res) => {
 
 app.use((err, _req, res, _next) => {
   console.error("Unhandled Express error:", err);
+  if (err?.code === "LIMIT_FILE_SIZE") return res.status(413).json({ error: "That file is too large. The limit is 2 MB." });
   if (err?.message === "Origin not allowed by CORS") {
     return res.status(403).json({ error: err.message });
   }
