@@ -69,7 +69,7 @@ export function registerAccounts(app, { pool, requireStudentAuth, requireFinance
     if (password.length < 8) return res.status(400).json({ error: "Use at least 8 characters." });
     const email = (await pool.query("UPDATE student_accounts SET password_hash=$2 WHERE student_id=$1 RETURNING email", [id, hash(password)])).rows[0].email;
     await audit(pool, "student", id, "account_password_changed", id);
-    sendMail(email, "Your password was changed", "Your CUMESA Finance password was just changed. If this wasn't you, tell the Finance Team.");
+    sendMail(email, "Your password has been changed", "Hello,\n\nThe password for your CUMESA Finance account was recently changed.\n\nIf you did not make this change, please contact the Financial Secretary immediately.");
     await unlock(req, res, id);
   }));
 
@@ -89,7 +89,7 @@ export function registerAccounts(app, { pool, requireStudentAuth, requireFinance
       [String(req.body?.reg_no || "").trim()]);
     if (!gone.rowCount) return res.status(404).json({ error: "No password is set for that registration number." });
     await audit(pool, "finance", req.financeSession.actor, "account_reset", gone.rows[0].student_id);
-    sendMail(gone.rows[0].email, "Your password was reset", "The Finance Team reset your password. Create a new one at your next sign-in.");
+    sendMail(gone.rows[0].email, "Your password has been reset", "Hello,\n\nThe Finance Team has reset your password. You will need your new activation code to create another one at your next sign-in.");
     const [fresh] = await issueCodes(pool, [{ id: gone.rows[0].student_id }]);
     res.json({ ok: true, code: fresh.code });
   }));

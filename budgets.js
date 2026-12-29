@@ -77,10 +77,11 @@ export function registerBudgets(app, { pool, requireFinanceAuth, session }) {
     const action = id ? "revised" : "submitted";
     await record(pool, b, req.who, action);
     await audit(pool, "finance", req.who.name, `budget_${action}`, b.id, { activity: b.activity, position: b.position, total: money(total) });
-    const text = `${b.position} ${action} a budget for “${b.activity}”: ${money(total)}.`;
-    sendMail(req.who.email, `Budget ${action}`, `Your budget was ${action}. ${text}`);
-    sendMail(await financeAddress(pool), "Budget waiting for your approval", text);
-    sendMail((await account("President"))?.email, "Budget waiting for your approval", text);
+    const details = `Department: ${b.position}\nActivity: ${b.activity}\nTotal: ${money(total)}`;
+    sendMail(req.who.email, `Your budget has been ${action}`, `Dear ${req.who.name},\n\nYour budget has been ${action} and is now awaiting approval by the Financial Secretary and the President.\n\n${details}`);
+    const ask = `A budget has been ${action} and requires your approval.\n\n${details}`;
+    sendMail(await financeAddress(pool), "A budget is awaiting your approval", `Dear Financial Secretary,\n\n${ask}`);
+    sendMail((await account("President"))?.email, "A budget is awaiting your approval", `Dear President,\n\n${ask}`);
     res.json({ ok: true, id: b.id });
   }));
 
@@ -114,9 +115,10 @@ export function registerBudgets(app, { pool, requireFinanceAuth, session }) {
     }
     const owner = await account(b.position);
     if (b.status !== "submitted")
-      sendMail(owner?.email, `Budget ${b.status}`, `Your budget for “${b.activity}” (${money(b.total_kobo)}) was ${b.status}${b.status === "approved" ? " by both approvers." : `.\nReason: ${note}`}`);
+      sendMail(owner?.email, `Your budget has been ${b.status === "returned" ? "returned for revision" : b.status}`,
+        `Dear ${owner?.name},\n\n${b.status === "approved" ? "We are pleased to inform you that your budget has been approved by both the Financial Secretary and the President." : b.status === "returned" ? "Your budget has been returned for revision. Kindly make the necessary changes and submit it again." : "We regret to inform you that your budget has not been approved."}\n\nActivity: ${b.activity}\nTotal: ${money(b.total_kobo)}${b.status === "approved" ? "" : `\nReason: ${note}`}`);
     if (req.who.role === "president" || (await account("President"))) {
-      if (req.who.role === "president") sendMail(req.who.email, "A decision was recorded in your name", `You ${decision} the budget “${b.activity}”. If this wasn’t you, tell the Financial Secretary.`);
+      if (req.who.role === "president") sendMail(req.who.email, "A decision was recorded in your name", `Dear ${req.who.name},\n\nA decision on a budget has been recorded under your account.\n\nActivity: ${b.activity}\nDecision: ${decision}\n\nIf you did not make this decision, please inform the Financial Secretary immediately.`);
     }
     res.json({ ok: true, status: b.status });
   }));
@@ -140,8 +142,8 @@ export function registerBudgets(app, { pool, requireFinanceAuth, session }) {
       ON CONFLICT (position) DO UPDATE SET name=$2, email=$3, active=$4, password_hash = CASE WHEN budget_accounts.email <> $3 OR $5 THEN NULL ELSE budget_accounts.password_hash END`,
       [position, name, email, active !== false, reset]);
     await audit(pool, "finance", req.who.name, "budget_account_saved", position, { name, active: active !== false });
-    if (old && (old.email !== email || reset)) sendMail(old.email, "Your CUMESA budget access changed", `The ${position} account was reset or moved. If you didn’t expect this, tell the Financial Secretary.`);
-    if (!old || old.email !== email || reset) sendMail(email, "Your CUMESA budget account", `You have the ${position} account. On the sign-in page choose “Executive? Set or reset your password”.`);
+    if (old && (old.email !== email || reset)) sendMail(old.email, "Your budget account access has changed", `Hello,\n\nThe ${position} budget account has been reset or reassigned.\n\nIf you did not expect this, please contact the Financial Secretary.`);
+    if (!old || old.email !== email || reset) sendMail(email, "Your CUMESA budget account is ready", `Dear ${name},\n\nYou have been granted access to the CUMESA budget portal. To begin, open the sign-in page, select “Executive? Set or reset your password” and follow the steps.\n\nPosition: ${position}\nEmail: ${email}`);
     res.json({ ok: true });
   }));
 
